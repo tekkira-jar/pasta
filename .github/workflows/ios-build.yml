@@ -15,11 +15,11 @@ jobs:
 
       - name: Select Xcode
         run: |
-          sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer || true
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
-      - name: Build unsigned IPA package
+      - name: Build unsigned iOS package
+        working-directory: gownoware_patched
         run: |
           test -f Makefile
           test -d sources
@@ -29,13 +29,13 @@ jobs:
 
       - name: Verify package
         run: |
-          test -s PastaWare.tipa
-          unzip -t PastaWare.tipa
+          test -s gownoware_patched/PastaWare.tipa
+          unzip -t gownoware_patched/PastaWare.tipa
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: PastaWare-iOS
-          path: PastaWare.tipa
+          path: gownoware_patched/PastaWare.tipa
           if-no-files-found: error
           retention-days: 14
