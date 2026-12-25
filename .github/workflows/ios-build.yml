@@ -1,0 +1,42 @@
+name: iOS package build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build unsigned iOS package
+        run: |
+          test -f Makefile
+          test -d sources
+          test -d drawing_view
+          make clean
+          make tipa
+
+      - name: Verify package
+        run: |
+          test -s PastaWare.tipa
+          unzip -t PastaWare.tipa
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PastaWare-iOS
+          path: PastaWare.tipa
+          if-no-files-found: error
+          retention-days: 14
