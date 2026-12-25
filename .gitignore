@@ -1,0 +1,6 @@
+.DS_Store
+Payload/
+*.app/
+*.tipa
+*.ipa
+.theos/
