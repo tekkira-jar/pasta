@@ -66,7 +66,7 @@ static void __MVEventBridgeCallback(void *info)
   
   for (NSInteger i = 0; i < 100; i++)
   {
-    UITouch *touch = [[UITouch alloc] mvNewTouch];
+    UITouch *touch = [[UITouch alloc] initNewTouch];
     [touch mvSetPhase:UITouchPhaseEnded];
     [_touchAry addObject:touch];
   }
@@ -120,7 +120,7 @@ static void __MVEventBridgeCallback(void *info)
   {
     if (phase == UITouchPhaseEnded || phase == UITouchPhaseCancelled)
       return deleted;
-    touch = [[UITouch alloc] mvInitAt:coordinate win:window view:view];
+    touch = [[UITouch alloc] initAt:coordinate win:window view:view];
     [_livingTouchAry addObject:touch];
     [_touchAry setObject:touch atIndexedSubscript:eventId];
     needsCopy = YES;

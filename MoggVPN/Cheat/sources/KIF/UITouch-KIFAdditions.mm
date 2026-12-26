@@ -26,7 +26,7 @@ static inline void mvSetPtr(id o, const char *s, void *v) {
 
 @implementation UITouch (MVExtras)
 
-- (instancetype)mvInitAt:(CGPoint)point
+- (instancetype)initAt:(CGPoint)point
                      win:(UIWindow *)window
                     view:(UIView *)view
 {
@@ -61,7 +61,7 @@ static inline void mvSetPtr(id o, const char *s, void *v) {
   return self;
 }
 
-- (instancetype)mvNewTouch
+- (instancetype)initNewTouch
 {
   self = [super init];
   if (self == nil)

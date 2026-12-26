@@ -6,10 +6,10 @@
 
 @interface UITouch (MVExtras)
 
-- (instancetype)mvInitAt:(CGPoint)point
+- (instancetype)initAt:(CGPoint)point
                      win:(UIWindow *)window
                     view:(UIView *)view;
-- (instancetype)mvNewTouch;
+- (instancetype)initNewTouch;
 
 - (void)mvMoveTo:(CGPoint)location;
 - (void)mvSetPhase:(UITouchPhase)phase;
