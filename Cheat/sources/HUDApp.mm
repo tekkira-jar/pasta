@@ -280,31 +280,10 @@ extern "C" void MoggHudRun(void)
     @autoreleasepool
     {
         {
-            // Двойной форк: HUD отрывается от лоадера. Убиение Калькулятора
-            // из многозадачности сносит всё дерево его процессов, а демон
-            // после перепривязки к launchd вне этого дерева и продолжает
-            // работать. Остановка — только Unload (pid-файл + SIGKILL).
-            // Диагностика: pid-файл пишем ДО форка — если в хосте он так и
-            // не появился, воркер умер ещё до входа в MoggHudRun (dyld/main).
-            {
-                NSString *earlyPid = [NSString stringWithFormat:@"%d", getpid()];
-                [earlyPid writeToFile:ROOT_PATH_NS(PID_PATH)
-                           atomically:YES
-                             encoding:NSUTF8StringEncoding
-                                error:nil];
-            }
-            pid_t daemonizeFork = fork();
-            if (daemonizeFork > 0) {
-                _exit(0); // промежуточный родитель: лоадер с SIG_IGN его репит
-            }
-            if (daemonizeFork == 0) {
-                setsid();
-                signal(SIGHUP, SIG_IGN);
-                signal(SIGTERM, SIG_IGN);
-                // pid-файл ниже пишет уже демон: getpid() — его пид.
-            }
-            // fork не удался: продолжаем инпроцессно, как раньше.
-
+            // Без форка (логика gownoware_patched): воркер остаётся прямым
+            // ребёнком лоадера, pid из posix_spawn и есть pid HUD-процесса.
+            // Форк-демон из бэкапа здесь не работает: ребёнок после fork()
+            // в Swift-процессе дохнет/вешается на ObjC-инициализации до окна.
             pid_t pid = getpid();
 
             NSString *pidString = [NSString stringWithFormat:@"%d", pid];
