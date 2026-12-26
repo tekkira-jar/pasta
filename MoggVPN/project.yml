@@ -1,0 +1,75 @@
+name: MoggVPN
+options:
+  deploymentTarget:
+    iOS: "16.3"
+packages:
+  SwiftyXrayKit:
+    url: https://github.com/dima-u/SwiftyXrayKit.git
+    revision: 3c5405521ae547de110f6ea65df00b1c05f6a0bc
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CURRENT_PROJECT_VERSION: 5
+    MARKETING_VERSION: 0.3.0
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_ENTITLEMENTS: VPN.entitlements
+targets:
+  MoggVPN:
+    type: application
+    platform: iOS
+    sources: [App, Cheat]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: app.lumaclient.ios
+      "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad": "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+      SUPPORTS_MACCATALYST: NO
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      INFOPLIST_KEY_CFBundleDisplayName: MoggVPN
+      INFOPLIST_KEY_CFBundleDevelopmentRegion: ru
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+      SWIFT_OBJC_BRIDGING_HEADER: Bridge.h
+      CLANG_ENABLE_OBJC_ARC: YES
+      CODE_SIGN_ENTITLEMENTS: App.entitlements
+      HEADER_SEARCH_PATHS:
+        - "$(SRCROOT)/Cheat/headers"
+        - "$(SRCROOT)/Cheat/helpers"
+        - "$(SRCROOT)/Cheat/unity_api"
+        - "$(SRCROOT)/Cheat/drawing_view"
+        - "$(SRCROOT)/Cheat/sources"
+        - "$(SRCROOT)/Cheat/sources/KIF"
+      OTHER_LDFLAGS:
+        - "$(inherited)"
+        - "-Wl,-undefined,dynamic_lookup"
+    dependencies:
+      - target: Tunnel
+        embed: true
+      - sdk: UIKit.framework
+      - sdk: Foundation.framework
+      - sdk: QuartzCore.framework
+      - sdk: AVFoundation.framework
+      - sdk: CoreFoundation.framework
+      - sdk: IOKit.framework
+      - sdk: CoreGraphics.framework
+      - sdk: CoreMedia.framework
+  Tunnel:
+    type: app-extension
+    platform: iOS
+    sources: [Tunnel]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: app.lumaclient.ios.Tunnel
+    dependencies:
+      - package: SwiftyXrayKit
+    info:
+      path: TunnelInfo.plist
+      properties:
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
+schemes:
+  MoggVPN:
+    build:
+      targets:
+        MoggVPN: all
