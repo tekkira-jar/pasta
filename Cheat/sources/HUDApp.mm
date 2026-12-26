@@ -349,7 +349,7 @@ extern "C" void MoggHudRun(void)
             });
 
             CFRunLoopRun();
-            return EXIT_SUCCESS;
+            return;
         }
     }
 }
