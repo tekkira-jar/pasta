@@ -50,7 +50,10 @@ targets:
         INFOPLIST_KEY_CFBundleDevelopmentRegion: ru
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        # БЕЗ scene-манифеста: приложение запускается через UIApplicationMain +
+        # MVAppDelegate (легаси-lifecycle, как HUD-воркер). Сгенерированный
+        # пустой UIApplicationSceneManifest не создаёт сцену с нашим окном —
+        # на устройстве это чёрный экран.
     dependencies:
       - target: Tunnel
         embed: true

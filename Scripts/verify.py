@@ -18,6 +18,7 @@ assert a["CFBundleIdentifier"] == "app.lumaclient.ios", a["CFBundleIdentifier"]
 assert a["CFBundleExecutable"] == "MoggVPN", a["CFBundleExecutable"]
 assert set(a["UIDeviceFamily"]) == {1, 2}, "Missing device family"
 assert "NSCameraUsageDescription" in a, "Camera usage description missing (QR scan)"
+assert "UIApplicationSceneManifest" not in a, "Scene manifest breaks legacy AppDelegate window (black screen)"
 assert e["CFBundleIdentifier"] == a["CFBundleIdentifier"] + ".Tunnel", e["CFBundleIdentifier"]
 assert e["CFBundleVersion"] == a["CFBundleVersion"]
 assert e["NSExtension"]["NSExtensionPointIdentifier"] == "com.apple.networkextension.packet-tunnel"
