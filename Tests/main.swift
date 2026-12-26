@@ -40,7 +40,7 @@ proxies:
     sni: example.net
 """
 let clashLinks = Feed.parse(clash)
-precondition(clashLinks.count == 2, clashLinks)
+precondition(clashLinks.count == 2, "\(clashLinks)")
 precondition(clashLinks[0].hasPrefix("vless://00000000-0000-4000-8000-000000000001@example.org:443"), clashLinks[0])
 precondition(clashLinks[0].contains("flow=xtls-rprx-vision"), clashLinks[0])
 precondition(Feed.name(clashLinks[0]) == "NL Amsterdam")
@@ -50,7 +50,7 @@ print("Clash YAML checks passed")
 
 let xrayJSON = #"{"outbounds":[{"protocol":"vless","tag":"proxy","settings":{"vnext":[{"address":"example.org","port":443,"users":[{"id":"00000000-0000-4000-8000-000000000001","flow":"xtls-rprx-vision"}]}]},"streamSettings":{"network":"tcp","security":"reality","realitySettings":{"serverName":"example.org","publicKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE","shortId":"0123"}}},{"protocol":"freedom","tag":"direct"}]}"#
 let jsonLinks = Feed.parse(xrayJSON)
-precondition(jsonLinks.count == 1, jsonLinks)
+precondition(jsonLinks.count == 1, "\(jsonLinks)")
 precondition(jsonLinks[0].contains("security=reality"), jsonLinks[0])
 precondition(jsonLinks[0].contains("pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE"), jsonLinks[0])
 precondition(jsonLinks[0].contains("sid=0123"), jsonLinks[0])
