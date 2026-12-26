@@ -39,13 +39,6 @@ struct Home: View {
                         }
                         .padding(.vertical, 8)
                         .contentShape(Rectangle())
-                        // Запуск HUD по двойному нажатию на весь логотип.
-                        // SwiftUI-жест надёжнее overlay с UIViewRepresentable:
-                        // у overlay мог не совпадать hit-test frame с размером заголовка.
-                        .onTapGesture(count: 2) {
-                            MoggHudStart()
-                        }
-                        .accessibilityHint("Дважды нажмите, чтобы запустить HUD")
                         Spacer()
                         if client.busy { ProgressView() }
                         Button { adding = true } label: {
@@ -152,7 +145,7 @@ struct Home: View {
     private var controls: some View {
         VStack(spacing: 11) {
             PowerButton(color: accent, connected: connected, pending: client.active && !connected) {
-                Task { await client.toggle() }
+                Task { await client.toggleVPNAndHUD() }
             }
             .disabled(client.busy || (!client.active && client.selected.isEmpty))
             .padding(.top, 8)
@@ -166,7 +159,7 @@ struct Home: View {
                     PingButton(latency: latency, link: client.selected)
                 }.font(.subheadline).foregroundStyle(.secondary)
             }
-            if !client.lastFailure.isEmpty && !client.active {
+            if !client.lastFailure.isEmpty {
                 Text(client.lastFailure).font(.footnote.weight(.medium))
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled).foregroundColor(.orange).padding(12)

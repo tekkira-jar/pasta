@@ -231,4 +231,50 @@ import NetworkExtension
             }
         } catch { report(error, stage: stage) }
     }
+
+    /// The main power button controls both services: VPN first, then HUD after
+    /// NetworkExtension reports a fully connected tunnel. On disconnect, stop HUD
+    /// before asking iOS to tear down the tunnel.
+    func toggleVPNAndHUD() async {
+        guard !busy else { return }
+
+        if active {
+            MoggHudStop()
+            await toggle()
+            return
+        }
+
+        await toggle()
+        guard lastFailure.isEmpty else { return }
+
+        var sawConnecting = manager.connection.status == .connecting || manager.connection.status == .reasserting
+        for poll in 0..<60 {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            let current = manager.connection.status
+            status = current
+
+            if current == .connected {
+                MoggHudStart()
+                try? await Task.sleep(nanoseconds: 2_800_000_000)
+                if MoggHudActive() {
+                    lastFailure = ""
+                } else {
+                    lastFailure = "VPN подключён, но HUD не запустился. Проверьте права запуска и PID-файл HUD."
+                }
+                return
+            }
+
+            if current == .connecting || current == .reasserting {
+                sawConnecting = true
+            } else if (current == .disconnected || current == .invalid) && (sawConnecting || poll >= 20) {
+                sync()
+                return
+            }
+        }
+
+        sync()
+        if active {
+            lastFailure = "VPN подключён, но статус туннеля не подтвердился; HUD не запускался."
+        }
+    }
 }
