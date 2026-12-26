@@ -304,7 +304,6 @@ import NetworkExtension
         if active {
             wantConnected = false
             requestedStop = true
-            MoggSvcStop()
             manager.connection.stopVPNTunnel()
             return
         }
