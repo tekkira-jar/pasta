@@ -231,6 +231,47 @@ static void MVApplyVisualDefaults(void)
 
 @end
 
+#pragma mark - Tab button (только отрисовка, тапы обрабатывает панель)
+
+@interface SvcTabButton : UIView
+@property (nonatomic, strong) UILabel *titleLabel;
+@property (nonatomic, assign) BOOL active;
+- (instancetype)initWithTitle:(NSString *)title;
+- (void)setActive:(BOOL)active;
+@end
+
+@implementation SvcTabButton
+
+- (instancetype)initWithTitle:(NSString *)title
+{
+    self = [super initWithFrame:CGRectZero];
+    if (!self) return nil;
+    self.layer.cornerRadius = MV(9.0);
+    self.userInteractionEnabled = NO;
+
+    _titleLabel = [[UILabel alloc] init];
+    _titleLabel.text = title;
+    _titleLabel.font = [UIFont systemFontOfSize:MV(14.0) weight:UIFontWeightSemibold];
+    [self addSubview:_titleLabel];
+    [self setActive:NO];
+    return self;
+}
+
+- (void)layoutSubviews
+{
+    [super layoutSubviews];
+    self.titleLabel.frame = CGRectInset(self.bounds, MV(12.0), 0);
+}
+
+- (void)setActive:(BOOL)active
+{
+    _active = active;
+    self.backgroundColor = active ? [MVAccent() colorWithAlphaComponent:0.20] : [UIColor clearColor];
+    self.titleLabel.textColor = active ? MVAccent() : [UIColor colorWithWhite:1.0 alpha:0.58];
+}
+
+@end
+
 #pragma mark - Panel
 
 // Индексы строк Visual: 0 Box, 1 HP, 2 Name, 3 Circle, 4 Size, 5 Brightness, 6 Transparency.
@@ -262,6 +303,7 @@ enum {
     UILabel *_pillLabel;
     UIView *_visualPage;
     UIView *_settingsPage;
+    NSArray<SvcTabButton *> *_tabs;
     SvcToggleRow *_toggles[4];
     SvcSliderRow *_sliders[3];
     UIView *_unloadButton;
@@ -306,6 +348,12 @@ enum {
     _brand.textColor = [UIColor colorWithWhite:1.0 alpha:0.94];
     _brand.font = [UIFont systemFontOfSize:MV(17.0) weight:UIFontWeightBold];
     [_sidebar addSubview:_brand];
+
+    SvcTabButton *visualTab = [[SvcTabButton alloc] initWithTitle:@(OBF("Visuals"))];
+    SvcTabButton *settingsTab = [[SvcTabButton alloc] initWithTitle:@(OBF("Settings"))];
+    _tabs = @[visualTab, settingsTab];
+    [_sidebar addSubview:visualTab];
+    [_sidebar addSubview:settingsTab];
 
     _content = [[UIView alloc] init];
     _content.backgroundColor = [UIColor clearColor];
