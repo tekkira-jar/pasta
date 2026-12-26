@@ -18,6 +18,7 @@
 #import <notify.h>
 #import "rootless.h"
 #import <mach-o/dyld.h>
+#import <libproc.h>
 
 #import "HUDHelper.h"
 #include "obfusheader.h"
@@ -37,20 +38,44 @@ bool MoggHudMode(void)
 
 BOOL BGIsRunning(void)
 {
-    NSString *pidString = [NSString stringWithContentsOfFile:ROOT_PATH_NS(PID_PATH)
-                                                    encoding:NSUTF8StringEncoding
-                                                       error:nil];
+    NSString *pidPath = ROOT_PATH_NS(PID_PATH);
+    NSString *pidString = [NSString stringWithContentsOfFile:pidPath
+                                                     encoding:NSUTF8StringEncoding
+                                                        error:nil];
+    if (pidString.length == 0) return NO;
 
-    if (pidString)
-    {
-        pid_t pid = (pid_t)[pidString intValue];
-        if (pid <= 0) return NO;
-        // kill(pid, 0) == 0 значит процесс жив.
-        // EPERM тоже значит жив (есть, но нет прав слать сигнал).
-        if (kill(pid, 0) == 0) return YES;
-        return errno == EPERM;
+    pid_t pid = (pid_t)pidString.intValue;
+    if (pid <= 0) {
+        unlink(pidPath.fileSystemRepresentation);
+        return NO;
     }
-    else return NO;
+
+    // PID мог остаться после аварийного завершения HUD или быть уже переиспользован
+    // системой. Одного kill(pid, 0) недостаточно: он проверяет существование PID,
+    // но не то, что это именно наш HUD-процесс.
+    int signalResult = kill(pid, 0);
+    if (signalResult != 0 && errno != EPERM) {
+        unlink(pidPath.fileSystemRepresentation);
+        return NO;
+    }
+
+    char processPath[PROC_PIDPATHINFO_MAXSIZE] = {0};
+    int pathLength = proc_pidpath(pid, processPath, sizeof(processPath));
+    if (pathLength <= 0) {
+        unlink(pidPath.fileSystemRepresentation);
+        return NO;
+    }
+
+    NSString *actualPath = [[NSString stringWithUTF8String:processPath] stringByResolvingSymlinksInPath];
+    NSString *expectedPath = [[[NSBundle mainBundle] executablePath] stringByResolvingSymlinksInPath];
+    if (actualPath.length == 0 || expectedPath.length == 0 ||
+        ![actualPath isEqualToString:expectedPath]) {
+        // PID-файл принадлежит уже не нашему процессу — не трогаем чужой PID.
+        unlink(pidPath.fileSystemRepresentation);
+        return NO;
+    }
+
+    return YES;
 }
 
 void BGSetRunning(BOOL isEnabled)
@@ -131,11 +156,19 @@ void MoggHudStart(void)
 {
     static bool sStarting = false;
     if (sStarting || BGIsRunning()) return;
+
     sStarting = true;
     signal(SIGCHLD, SIG_IGN);
     BGSetRunning(YES);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if (!BGIsRunning()) sStarting = false;
+
+    // HUD пишет PID уже из отделившегося daemon-процесса. Даём ему время
+    // пройти fork/setsid и записать PID; если этого не произошло, разрешаем
+    // повторное нажатие вместо вечной блокировки запуска.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (!BGIsRunning()) {
+            NSLog(@"[MoggVPN] HUD не запустился: PID-файл отсутствует или процесс не найден.");
+        }
+        sStarting = false;
     });
 }
 

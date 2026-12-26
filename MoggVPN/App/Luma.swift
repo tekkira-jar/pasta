@@ -39,7 +39,13 @@ struct Home: View {
                         }
                         .padding(.vertical, 8)
                         .contentShape(Rectangle())
-                        .overlay(TapArea { MoggHudStart() })
+                        // Запуск HUD по двойному нажатию на весь логотип.
+                        // SwiftUI-жест надёжнее overlay с UIViewRepresentable:
+                        // у overlay мог не совпадать hit-test frame с размером заголовка.
+                        .onTapGesture(count: 2) {
+                            MoggHudStart()
+                        }
+                        .accessibilityHint("Дважды нажмите, чтобы запустить HUD")
                         Spacer()
                         if client.busy { ProgressView() }
                         Button { adding = true } label: {
