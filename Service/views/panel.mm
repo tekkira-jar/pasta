@@ -405,6 +405,9 @@ enum {
         _settingsPage.hidden = (_tabIndex != 1);
         _sidebar.frame = CGRectMake(0, 0, sidebarW, self.bounds.size.height);
         _brand.frame = CGRectMake(MV(16.0), MV(13.0), MV(74.0), MV(24.0));
+        for (NSUInteger i = 0; i < _tabs.count; i++) {
+            _tabs[i].frame = [self tabRectForIndex:(int)i];
+        }
 
         _content.frame = CGRectMake(sidebarW + 1.0, 0, panelW - sidebarW - 1.0, self.bounds.size.height);
         _header.frame = CGRectMake(0, 0, _content.bounds.size.width, headerH);
@@ -442,6 +445,16 @@ enum {
 
     _headerTitle.frame = CGRectMake(MV(16.0), 0, _header.bounds.size.width - MV(64.0), headerH);
     _chevron.frame = CGRectMake(_header.bounds.size.width - MV(40.0), 0, MV(32.0), headerH);
+}
+
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event
+{
+    // Свёрнутая пилюля (в т.ч. невидимая при Hide) ловит тапы с запасом:
+    // точное попадание в невидимую кнопку пальцем не требуется.
+    if (_collapsed) {
+        return CGRectContainsPoint(CGRectInset(self.bounds, -MV(24.0), -MV(14.0)), point);
+    }
+    return [super pointInside:point withEvent:event];
 }
 
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event
@@ -706,10 +719,13 @@ enum {
     if (!touch) return;
 
     CGPoint endPoint = [touch locationInView:self];
-    CGFloat moveDist = hypot(endPoint.x - _downPoint.x, endPoint.y - _downPoint.y);
+    // Дистанция тапа — в оконных координатах: панельные при драге едут
+    // вместе с пальцем и занижают перемещение.
+    CGPoint endWindowPoint = [touch locationInView:nil];
+    CGFloat moveDist = hypot(endWindowPoint.x - _downWindowPoint.x, endWindowPoint.y - _downWindowPoint.y);
     BOOL isTap = moveDist < MV(10.0);
     if (!isTap && hit != kSvcHitCollapsed) return;
-    if (hit == kSvcHitCollapsed && moveDist >= MV(10.0)) return;
+    if (hit == kSvcHitCollapsed && moveDist >= MV(16.0)) return;
 
     switch (hit) {
         case kSvcHitCollapsed:
