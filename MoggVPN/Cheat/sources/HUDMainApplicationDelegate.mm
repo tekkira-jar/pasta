@@ -2,6 +2,7 @@
 // MoggVPN
 
 #import <UIKit/UIKit.h>
+#import <dlfcn.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 
@@ -115,6 +116,7 @@
 
     [MVEventBridge mvStart];
 
+    dlopen(@(OBF("/System/Library/PrivateFrameworks/SpringBoardServices.framework/SpringBoardServices")).UTF8String, RTLD_NOW);
     Class hostClass = objc_getClass(OBF("SBSAccessibilityWindowHostingController"));
     if (hostClass) {
         id host = ((id (*)(id, SEL))objc_msgSend)((id)hostClass, sel_registerName("alloc"));

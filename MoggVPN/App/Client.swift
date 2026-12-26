@@ -256,7 +256,7 @@ import NetworkExtension
             if current == .connected {
                 MoggHudStart()
                 var hudStarted = false
-                for _ in 0..<15 {
+                for _ in 0..<30 {
                     try? await Task.sleep(nanoseconds: 100_000_000)
                     if MoggHudActive() {
                         hudStarted = true
