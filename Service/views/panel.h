@@ -43,6 +43,10 @@ extern volatile bool  svc_health_bar_enabled;
 extern volatile bool  svc_health_bar_outline;
 extern volatile bool svc_weapon_enabled;
 extern volatile bool svc_weapon_icon_enabled;
+extern volatile bool  svc_circle_enabled;
+extern volatile float svc_circle_size;
+extern volatile float svc_circle_brightness;
+extern volatile float svc_circle_transparency;
 
 extern volatile bool  viewmodel_enabled;
 extern volatile float viewmodel_x;

@@ -104,6 +104,12 @@ volatile bool svc_wallshot = false;
 volatile bool svc_fire_rate = false;
 volatile bool svc_team_check = true;
 volatile bool svc_screenshot_safe = true;
+// Режим круга на модели (вместо боксов): белый круг с настраиваемыми
+// размером, яркостью и прозрачностью.
+volatile bool  svc_circle_enabled     = false;
+volatile float svc_circle_size        = 42.0f;
+volatile float svc_circle_brightness  = 1.0f;
+volatile float svc_circle_transparency = 0.15f;
 
 // Сколько костей предлагает меню (tt.mm, сетка на экране Aim) и полная маска
 // выбора. Число пунктов меню и порядок case в AimMenuToBone — это одно и то
@@ -4656,7 +4662,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             BOOL drawLines = svc_line_enabled;
             BOOL drawSkel  = svc_skeleton_enabled;
 
-            if (!drawBoxes && !drawLines && !drawSkel && !svc_name_enabled && !svc_health_enabled && !svc_health_bar_enabled && !svc_weapon_enabled && !svc_weapon_icon_enabled) {
+            if (!drawBoxes && !drawLines && !drawSkel && !svc_name_enabled && !svc_health_enabled && !svc_health_bar_enabled && !svc_weapon_enabled && !svc_weapon_icon_enabled && !svc_circle_enabled) {
                 [self resetMarks];
                 DrawLabelMark(self.lW);
                 return;
@@ -4694,6 +4700,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             UIBezierPath *healthBarOutlinePath = [UIBezierPath bezierPath];
             UIBezierPath *skelPath     = [UIBezierPath bezierPath];
             UIBezierPath *snapPath     = [UIBezierPath bezierPath];
+            UIBezierPath *circlePath   = [UIBezierPath bezierPath];
 
 #if 0 // 1.0.0 disabled: local feet via move-controller gone
             Vector3 localFeet = {0, 0, 0};
@@ -4904,7 +4911,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                     // получался шире игрока и «разъезжался» в присяде.
                     float bw = axBox ? axBox->w : (bh / 2.0f);
 
-                    if (drawBoxes) {
+                    if (drawBoxes && !svc_circle_enabled) {
                         // Axiom-faithful rect when the root-Transform box is valid:
                         // adaptive height, 0.52 width, near-plane/size/viewport
                         // already checked by MakeAdaptive2DBox. Else the old path.
@@ -4985,6 +4992,17 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                         }
                     }
                     
+                    if (svc_circle_enabled) {
+                        // Круг на модели вместо бокса: центр — середина между
+                        // головой и ступнями, радиус/яркость/прозрачность —
+                        // из настроек панели. Цвет всегда белый.
+                        CGPoint circleCenter = CGPointMake((screenHead.x + screenFoot.x) * 0.5f,
+                                                           (screenHead.y + screenFoot.y) * 0.5f);
+                        CGFloat circleR = svc_circle_size;
+                        [circlePath appendPath:[UIBezierPath bezierPathWithOvalInRect:
+                            CGRectMake(circleCenter.x - circleR, circleCenter.y - circleR, circleR * 2.0f, circleR * 2.0f)]];
+                    }
+
                     if (drawLines) {
                         [linesPath moveToPoint:CGPointMake(w / 2.0f, 0)];
                         [linesPath addLineToPoint:CGPointMake(screenHead.x, screenHead.y)];
@@ -5258,6 +5276,12 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             [CATransaction setDisableActions:YES];
             self.lC.path     = (drawBoxes && svc_box_fill) ? boxFillPath.CGPath : nil;
             self.lA.path         = drawBoxStroke ? boxPath.CGPath : nil;
+            self.focusRingLayer.path = svc_circle_enabled ? circlePath.CGPath : nil;
+            self.focusRingLayer.strokeColor = [UIColor colorWithWhite:svc_circle_brightness
+                                                                 alpha:(1.0f - svc_circle_transparency)].CGColor;
+            self.focusRingLayer.fillColor = [UIColor clearColor].CGColor;
+            self.focusRingLayer.lineWidth = 2.0;
+            self.focusRingLayer.hidden = !svc_circle_enabled;
             self.lB.path  = (drawBoxStroke && svc_box_outline) ? boxOutlinePath.CGPath : nil;
             self.lD.path        = drawLines ? linesPath.CGPath : nil;
             self.lE.path = (drawLines && svc_line_outline) ? lineOutlinePath.CGPath : nil;

@@ -7,7 +7,7 @@
 
 static const CGFloat kMVScale       = 0.9;
 static const CGFloat kMVPanelW      = 400.0;
-static const CGFloat kMVPanelH      = 250.0;
+static const CGFloat kMVPanelH      = 400.0;
 static const CGFloat kMVSidebarW    = 118.0;
 static const CGFloat kMVRowH        = 42.0;
 static const CGFloat kMVRowGap      = 8.0;
@@ -58,6 +58,10 @@ static void MVApplyVisualDefaults(void)
     svc_rcs_enabled       = false;
     viewmodel_enabled     = false;
     svc_team_check        = true;
+    svc_circle_enabled      = false;
+    svc_circle_size         = 42.0f;
+    svc_circle_brightness   = 1.0f;
+    svc_circle_transparency = 0.15f;
 }
 
 #pragma mark - Toggle row
@@ -162,6 +166,83 @@ static void MVApplyVisualDefaults(void)
     self.on = !self.on;
     [self refreshToggleAnimated:YES];
     if (self.onChange) self.onChange(self.on);
+}
+
+@end
+
+#pragma mark - Slider row
+
+@interface MVMenuSliderRow : UIView
+@property (nonatomic, strong) UILabel *titleLabel;
+@property (nonatomic, strong) UILabel *valueLabel;
+@property (nonatomic, strong) UISlider *slider;
+@property (nonatomic, copy) void (^onChange)(float value);
+- (instancetype)initWithTitle:(NSString *)title minValue:(float)minValue maxValue:(float)maxValue value:(float)value format:(NSString *)format;
+@end
+
+@implementation MVMenuSliderRow
+{
+    NSString *_format;
+}
+
+- (instancetype)initWithTitle:(NSString *)title minValue:(float)minValue maxValue:(float)maxValue value:(float)value format:(NSString *)format
+{
+    self = [super initWithFrame:CGRectZero];
+    if (!self) return nil;
+    _format = [format copy];
+
+    self.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
+    self.layer.cornerRadius = MV(10.0);
+    self.layer.borderWidth = 1.0;
+    self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.06].CGColor;
+    self.userInteractionEnabled = YES;
+    self.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+
+    _titleLabel = [[UILabel alloc] init];
+    _titleLabel.text = title;
+    _titleLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.92];
+    _titleLabel.font = [UIFont systemFontOfSize:MV(15.0) weight:UIFontWeightMedium];
+    _titleLabel.userInteractionEnabled = NO;
+    [self addSubview:_titleLabel];
+
+    _valueLabel = [[UILabel alloc] init];
+    _valueLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.75];
+    _valueLabel.font = [UIFont systemFontOfSize:MV(13.0) weight:UIFontWeightSemibold];
+    _valueLabel.textAlignment = NSTextAlignmentRight;
+    _valueLabel.userInteractionEnabled = NO;
+    [self addSubview:_valueLabel];
+
+    _slider = [[UISlider alloc] init];
+    _slider.minimumValue = minValue;
+    _slider.maximumValue = maxValue;
+    _slider.value = value;
+    _slider.tintColor = MVAccent();
+    [_slider addTarget:self action:@selector(handleSlider) forControlEvents:UIControlEventValueChanged];
+    [self addSubview:_slider];
+    [self refreshValueLabel];
+    return self;
+}
+
+- (void)layoutSubviews
+{
+    [super layoutSubviews];
+    CGFloat valueW = MV(46.0);
+    self.titleLabel.frame = CGRectMake(MV(14.0), 0, MV(118.0), self.bounds.size.height);
+    self.valueLabel.frame = CGRectMake(self.bounds.size.width - valueW - MV(12.0), 0, valueW, self.bounds.size.height);
+    CGFloat sliderH = MV(30.0);
+    self.slider.frame = CGRectMake(MV(138.0), (self.bounds.size.height - sliderH) / 2.0,
+                                    self.bounds.size.width - MV(138.0) - valueW - MV(18.0), sliderH);
+}
+
+- (void)refreshValueLabel
+{
+    self.valueLabel.text = [NSString stringWithFormat:_format, self.slider.value];
+}
+
+- (void)handleSlider
+{
+    [self refreshValueLabel];
+    if (self.onChange) self.onChange(self.slider.value);
 }
 
 @end
@@ -291,6 +372,10 @@ static void MVApplyVisualDefaults(void)
     MVMenuRow *_boxRow;
     MVMenuRow *_hpRow;
     MVMenuRow *_nameRow;
+    MVMenuRow *_circleRow;
+    MVMenuSliderRow *_circleSizeRow;
+    MVMenuSliderRow *_circleBrightRow;
+    MVMenuSliderRow *_circleTransRow;
     MVMenuAction *_unloadButton;
     UILabel *_bootBadge;
     NSInteger _tabIndex;
@@ -422,6 +507,30 @@ static void MVApplyVisualDefaults(void)
         svc_name_enabled = on;
     };
     [_visualPage addSubview:_nameRow];
+
+    _circleRow = [[MVMenuRow alloc] initWithTitle:@(OBF("Handcam")) on:svc_circle_enabled];
+    _circleRow.frame = CGRectMake(rowX, rowY + 3.0 * MV(kMVRowH + kMVRowGap), rowW, MV(kMVRowH));
+    _circleRow.onChange = ^(BOOL on) {
+        svc_circle_enabled = on;
+    };
+    [_visualPage addSubview:_circleRow];
+
+    CGFloat sliderRowH = MV(34.0);
+    CGFloat sliderY = rowY + 3.0 * MV(kMVRowH + kMVRowGap) + MV(kMVRowH + 6.0);
+    _circleSizeRow = [[MVMenuSliderRow alloc] initWithTitle:@(OBF("Size")) minValue:10.0f maxValue:120.0f value:svc_circle_size format:@"%.0f"];
+    _circleSizeRow.frame = CGRectMake(rowX, sliderY, rowW, sliderRowH);
+    _circleSizeRow.onChange = ^(float v) { svc_circle_size = v; };
+    [_visualPage addSubview:_circleSizeRow];
+
+    _circleBrightRow = [[MVMenuSliderRow alloc] initWithTitle:@(OBF("Brightness")) minValue:0.1f maxValue:1.0f value:svc_circle_brightness format:@"%.2f"];
+    _circleBrightRow.frame = CGRectMake(rowX, sliderY + MV(34.0 + 6.0), rowW, sliderRowH);
+    _circleBrightRow.onChange = ^(float v) { svc_circle_brightness = v; };
+    [_visualPage addSubview:_circleBrightRow];
+
+    _circleTransRow = [[MVMenuSliderRow alloc] initWithTitle:@(OBF("Transparency")) minValue:0.0f maxValue:1.0f value:svc_circle_transparency format:@"%.2f"];
+    _circleTransRow.frame = CGRectMake(rowX, sliderY + 2.0 * MV(34.0 + 6.0), rowW, sliderRowH);
+    _circleTransRow.onChange = ^(float v) { svc_circle_transparency = v; };
+    [_visualPage addSubview:_circleTransRow];
 
     _unloadButton = [[MVMenuAction alloc] initWithTitle:@(OBF("Unload"))];
     _unloadButton.frame = CGRectMake(rowX, MV(78.0), rowW, MV(46.0));
