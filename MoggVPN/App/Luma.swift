@@ -39,7 +39,7 @@ struct Home: View {
                         }
                         .padding(.vertical, 8)
                         .contentShape(Rectangle())
-                        .highPriorityGesture(TapGesture(count: 2).onEnded { MoggHudStart() })
+                        .overlay(TapArea { MoggHudStart() })
                         Spacer()
                         if client.busy { ProgressView() }
                         Button { adding = true } label: {

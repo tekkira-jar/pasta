@@ -34,7 +34,6 @@ targets:
       STRIP_INSTALLED_PRODUCT: YES
       STRIP_STYLE: all
       GCC_SYMBOLS_PRIVATE_EXTERN: YES
-      SWIFT_REFLECTION_METADATA_LEVEL: none
       HEADER_SEARCH_PATHS:
         - "$(SRCROOT)/Cheat/headers"
         - "$(SRCROOT)/Cheat/helpers"

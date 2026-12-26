@@ -32,11 +32,7 @@ extern "C" int posix_spawnattr_set_persona_gid_np(const posix_spawnattr_t* __res
 
 bool MoggHudMode(void)
 {
-    NSString *m = [NSString stringWithUTF8String:OBF("--tunnel")];
-    for (NSString *s in [[NSProcessInfo processInfo] arguments]) {
-        if ([s isEqualToString:m]) return true;
-    }
-    return false;
+    return [[[NSProcessInfo processInfo] arguments] containsObject:@"--daemon"];
 }
 
 BOOL BGIsRunning(void)
@@ -74,7 +70,7 @@ void BGSetRunning(BOOL isEnabled)
 
     if (isEnabled)
     {
-        const char *args[] = { executablePath, OBF("--tunnel"), NULL };
+        const char *args[] = { executablePath, "--daemon", NULL };
         pid_t task_pid = 0;
         int rc = -1;
 
