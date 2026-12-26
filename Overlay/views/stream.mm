@@ -4531,6 +4531,23 @@ static void NcBgProbe(CGFloat w, CGFloat h) {
         g_ncCamNative = 0;
         g_ncStaticCam = 0;
     }
+    // Порядок запуска «софт первым, игра потом»: слот мирового класса матча
+    // (Yde) в меню ещё нулевой, а лобби-класс (Bwt) уже жив — условие выше
+    // (Yde< && Bwt<) не срабатывает, и Yde навсегда остаётся нулём, поэтому
+    // мир матча не распознаётся. Добираем нулевые слоты по одному, без сброса
+    // мира/камеры: как только матч поднимет класс, следующий walk его найдёт.
+    if (g_ncYdeKlass < 0x1000000) g_ncYdeKlass = Read<mach_vm_address_t>(unity_base + NC_YDE_RVA, task);
+    if (g_ncBwtKlass < 0x1000000) g_ncBwtKlass = Read<mach_vm_address_t>(unity_base + NC_BWT_RVA, task);
+    if (g_ncJugKlass < 0x1000000) g_ncJugKlass = Read<mach_vm_address_t>(unity_base + NC_JUG_RVA, task);
+    if (g_ncCamKlass < 0x1000000) g_ncCamKlass = Read<mach_vm_address_t>(unity_base + NC_CAM_RVA, task);
+    if (g_ncDwyKlass < 0x1000000) g_ncDwyKlass = Read<mach_vm_address_t>(unity_base + NC_DWY_RVA, task);
+    if (g_ncVxcKlass < 0x1000000) g_ncVxcKlass = Read<mach_vm_address_t>(unity_base + NC_VXC_RVA, task);
+    if (g_ncMqyKlass < 0x1000000) g_ncMqyKlass = Read<mach_vm_address_t>(unity_base + NC_MQY_RVA, task);
+    if (g_ncYycKlass < 0x1000000) g_ncYycKlass = Read<mach_vm_address_t>(unity_base + NC_YYC_RVA, task);
+    if (g_ncNwbKlass < 0x1000000) g_ncNwbKlass = Read<mach_vm_address_t>(unity_base + NC_NWB_RVA, task);
+    if (g_ncKpeKlass < 0x1000000) g_ncKpeKlass = Read<mach_vm_address_t>(unity_base + NC_KPE_RVA, task);
+    if (g_ncBqwKlass < 0x1000000) g_ncBqwKlass = Read<mach_vm_address_t>(unity_base + NC_BQW_RVA, task);
+    if (g_ncHhwKlass < 0x1000000) g_ncHhwKlass = Read<mach_vm_address_t>(unity_base + NC_HHW_RVA, task);
     if (g_ncJugKlass < 0x1000000 ||
         (g_ncYdeKlass < 0x1000000 && g_ncBwtKlass < 0x1000000) ||
         g_ncCamKlass < 0x1000000) return;
@@ -4585,6 +4602,37 @@ static void NcBgProbe(CGFloat w, CGFloat h) {
             g_ncBgEntCount = n;
             g_ncBgEntsValid = true;
             pthread_mutex_unlock(&g_ncBgEntsLock);
+        }
+    }
+    // Вотчдог порядка запуска: если больше 3 секунд нет ни мира матча, ни
+    // сущностей (кэши отравлены стартом из меню — Locked-камера/мир лобби),
+    // сбрасываем кэши мира и камеры и слоты классов, чтобы следующий проход
+    // перечитал их уже в матчевом контексте. В меню это просто периодический
+    // пересброс пустых кэшей — walk находит лобби-мир заново за один проход.
+    {
+        static uint64_t emptySinceUs = 0;
+        uint64_t nowUs = NcNowUs();
+        bool productive = false;
+        if (g_ncWorld > 0x1000000) {
+            pthread_mutex_lock(&g_ncBgEntsLock);
+            productive = g_ncBgEntsValid && g_ncBgEntCount > 0;
+            pthread_mutex_unlock(&g_ncBgEntsLock);
+        }
+        if (productive) {
+            emptySinceUs = 0;
+        } else if (emptySinceUs == 0) {
+            emptySinceUs = nowUs;
+        } else if (nowUs - emptySinceUs > 3000000u) {
+            emptySinceUs = nowUs;
+            g_ncWorld = 0;
+            g_ncWorldFound.store(0);
+            g_ncCamLocked = false;
+            g_ncCamNative = 0;
+            g_ncStaticCam = 0;
+            g_ncYdeKlass = 0;
+            g_ncBwtKlass = 0;
+            g_ncJugKlass = 0;
+            g_ncCamKlass = 0;
         }
     }
     // The aim runs in the draw pass now (old-overlay style, one thread, one
