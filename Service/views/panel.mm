@@ -255,12 +255,20 @@ static void MVApplyVisualDefaults(void)
     self.valueLabel.text = [NSString stringWithFormat:_format, self.value];
 }
 
-- (void)applyLocation:(CGPoint)locationInTrack
+- (void)applyWindowPoint:(CGPoint)windowPoint
 {
-    CGFloat trackW = self.trackView.bounds.size.width;
-    if (trackW <= 0) return;
-    float ratio = (float)MIN(MAX(locationInTrack.x / trackW, 0), 1);
-    self.value = self.minValue + ratio * (self.maxValue - self.minValue);
+    // Значение — проекция фактической точки тача (оконные координаты) на ось
+    // трека в тех же координатах. Работает при любом повороте иерархии:
+    // тянем к визуальному правому концу трека — значение растёт.
+    CGPoint a = [self.trackView convertPoint:CGPointZero toView:nil];
+    CGPoint b = [self.trackView convertPoint:CGPointMake(self.trackView.bounds.size.width, 0) toView:nil];
+    double abx = b.x - a.x;
+    double aby = b.y - a.y;
+    double len2 = abx * abx + aby * aby;
+    if (len2 <= 0) return;
+    double ratio = ((windowPoint.x - a.x) * abx + (windowPoint.y - a.y) * aby) / len2;
+    ratio = MIN(MAX(ratio, 0), 1);
+    self.value = self.minValue + (float)ratio * (self.maxValue - self.minValue);
     [self refreshIndicators];
     if (self.onChange) self.onChange(self.value);
 }
@@ -268,13 +276,13 @@ static void MVApplyVisualDefaults(void)
 - (void)handlePan:(UIPanGestureRecognizer *)gesture
 {
     if (gesture.state == UIGestureRecognizerStateBegan || gesture.state == UIGestureRecognizerStateChanged) {
-        [self applyLocation:[gesture locationInView:self.trackView]];
+        [self applyWindowPoint:[gesture locationInView:nil]];
     }
 }
 
 - (void)handleTap:(UITapGestureRecognizer *)gesture
 {
-    [self applyLocation:[gesture locationInView:self.trackView]];
+    [self applyWindowPoint:[gesture locationInView:nil]];
 }
 
 @end
