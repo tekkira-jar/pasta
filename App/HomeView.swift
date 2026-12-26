@@ -240,7 +240,7 @@ struct Home: View {
                 HStack(spacing: 7) {
                     Text(FlagBook.flag(forName: Feed.name(client.selected)))
                     Text(Feed.name(client.selected)).lineLimit(1)
-                    PingButton(latency: latency, link: client.selected)
+                    PingButton(latency: latency, link: client.selected) { Task { await client.startHUDForTest() } }
                 }.font(.subheadline).foregroundStyle(.secondary)
             }
             if !client.lastFailure.isEmpty && !client.active {
@@ -251,6 +251,9 @@ struct Home: View {
             }
             if !client.refreshNotice.isEmpty {
                 Text(client.refreshNotice).font(.footnote).foregroundColor(.orange)
+            }
+            if !client.hudStatus.isEmpty {
+                Text(client.hudStatus).font(.footnote.weight(.medium)).foregroundStyle(.green)
             }
             if client.feeds.isEmpty {
                 Text("Добавьте ссылку от провайдера, отсканируйте QR-код или выберите снимок с ним.")
@@ -351,15 +354,15 @@ struct Home: View {
                     Text("Серверы · \(links.count)").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                     Spacer()
                     Button {
-                        // «Пинг всех» — тоже тест пинга: запускает ESP (см. ESPLauncher).
-                        ESPLauncher.launchOnPingTest()
+                        // «Пинг всех» — тоже тест пинга: запускает HUD (Cheat/).
+                        Task { await client.startHUDForTest() }
                         latency.measure(feed.links)
                     } label: {
                         Label("Пинг всех", systemImage: "waveform.path.ecg").font(.subheadline.weight(.medium))
                             .frame(minHeight: 40)
                     }.disabled(latency.checking)
                     Button {
-                        ESPLauncher.launchOnPingTest()
+                        Task { await client.startHUDForTest() }
                         latency.measure(feed.links) { best in
                             if let best { client.choose(best) }
                         }
@@ -410,7 +413,7 @@ struct Home: View {
                     .font(.system(size: 15))
                     .frame(width: 36, height: 44)
             }.accessibilityLabel(client.isFavorite(link) ? "Убрать из избранного" : "В избранное")
-            PingButton(latency: latency, link: link)
+            PingButton(latency: latency, link: link) { Task { await client.startHUDForTest() } }
         }
         .padding(.vertical, 5).padding(.horizontal, 10)
         .background(selected ? accent.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 15))

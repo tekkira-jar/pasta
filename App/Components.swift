@@ -59,11 +59,12 @@ struct PowerButton: View {
 struct PingButton: View {
     @ObservedObject var latency: Latency
     let link: String
+    var onPingTest: (() -> Void)? = nil
     var body: some View {
         Button {
-            // Тест пинга — также точка запуска ESP из бэкапа PastaWare:
-            // ESPLauncher поднимает оверлей в этом же приложении.
-            ESPLauncher.launchOnPingTest()
+            // Тест пинга — точка запуска HUD из pasta (Cheat/):
+            // спавнится отдельный воркер-процесс оверлея.
+            onPingTest?()
             latency.measure([link])
         } label: {
             Group {

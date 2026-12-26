@@ -13,11 +13,13 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Check pinned core revision
+      - name: Check pinned core revision and HUD wiring
         run: |
           grep -q "3c5405521ae547de110f6ea65df00b1c05f6a0bc" project.yml
-          grep -q "ESPLauncher" App/Components.swift
-          grep -q "launchOnPingTest" App/Components.swift App/HomeView.swift
+          grep -q "MoggHudStart" App/Client.swift
+          grep -q "startHUDForTest" App/Components.swift App/HomeView.swift
+          test -f App.entitlements
+          test -d Cheat/sources
       - name: Check subscriptions, parsers and plan math
         run: |
           xcodebuild -version
@@ -31,7 +33,7 @@ jobs:
         run: |
           command -v xcodegen || brew install xcodegen
           xcodegen generate
-      - name: Build iPhone and iPad app with Network Extension and ESP sources
+      - name: Build iPhone and iPad app with Network Extension and Cheat sources
         run: |
           xcodebuild -project MoggVPN.xcodeproj -scheme MoggVPN -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build \
@@ -51,15 +53,24 @@ jobs:
           ditto --norsrc --noextattr build/Build/Products/Release-iphoneos/MoggVPN.app Payload/MoggVPN.app
           test -d Payload/MoggVPN.app/PlugIns/Tunnel.appex
           plutil -lint VPN.entitlements
+          plutil -lint App.entitlements
       - name: Sign extension and app locally
         run: bash Scripts/package.sh
       - name: Verify iOS binaries and entitlements
         run: python3 Scripts/verify.py
-      - name: Assemble IPA
+      - name: Assemble IPA and TrollStore TIPA
         run: |
           zip -q -r -y MoggVPN.ipa Payload
-          unzip -tq MoggVPN.ipa
+          cp MoggVPN.ipa MoggVPN.tipa
+          unzip -tq MoggVPN.tipa
+          shasum -a 256 MoggVPN.tipa > MoggVPN.tipa.sha256
           shasum -a 256 MoggVPN.ipa > MoggVPN.ipa.sha256
+      - name: Downloadable TIPA for TrollStore
+        uses: actions/upload-artifact@v7
+        with:
+          path: MoggVPN.tipa
+          archive: false
+          if-no-files-found: error
       - name: Downloadable IPA
         uses: actions/upload-artifact@v7
         with:
@@ -69,8 +80,10 @@ jobs:
       - name: ZIP with checksum
         uses: actions/upload-artifact@v7
         with:
-          name: MoggVPN-iOS16.3
+          name: MoggVPN-iOS16.3-TrollStore
           path: |
+            MoggVPN.tipa
+            MoggVPN.tipa.sha256
             MoggVPN.ipa
             MoggVPN.ipa.sha256
           if-no-files-found: error

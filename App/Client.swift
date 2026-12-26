@@ -14,6 +14,8 @@ import NetworkExtension
     private var connecting = false
     private var reachedConnected = false
     @Published var refreshNotice = ""
+    @Published var hudStatus = ""
+    @Published private(set) var hudBusy = false
     @Published private(set) var favorites = Set<String>()
     @Published private(set) var connectedSince: Date?
     @Published var dnsChoice = UserDefaults.standard.string(forKey: "dnsChoice") ?? "cloudflare" {
@@ -113,6 +115,30 @@ import NetworkExtension
         var next = feeds
         next[index].title = String(trimmed.prefix(100))
         do { try save(next) } catch { error = "Не удалось переименовать подписку: ошибка локального сохранения." }
+    }
+
+    /// Тестовая точка входа: запуск HUD-процесса из pasta (Cheat/) без
+    /// изменения состояния VPN. Вызывается кнопками теста пинга в UI.
+    func startHUDForTest() async {
+        guard !hudBusy else { return }
+        hudBusy = true
+        defer { hudBusy = false }
+
+        hudStatus = ""
+        lastFailure = ""
+        MoggHudStart()
+
+        var started = MoggHudActive()
+        for _ in 0..<30 where !started {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            started = MoggHudActive()
+        }
+
+        if started {
+            hudStatus = "HUD запущен."
+        } else {
+            lastFailure = "HUD не запустился."
+        }
     }
 
     func diagnosticExtensionID() -> String { tunnelID ?? "не найдено" }
@@ -279,7 +305,14 @@ import NetworkExtension
 
     func toggle() async {
         guard !busy else { return }
-        if active { wantConnected = false; requestedStop = true; manager.connection.stopVPNTunnel(); return }
+        if active {
+            wantConnected = false
+            requestedStop = true
+            hudStatus = ""
+            MoggHudStop()
+            manager.connection.stopVPNTunnel()
+            return
+        }
         guard !selected.isEmpty else { return }
         guard let tunnelID else { error = missingExtension; return }
         attempt = UUID()

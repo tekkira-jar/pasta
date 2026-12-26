@@ -19,17 +19,28 @@ targets:
     platform: iOS
     sources:
       - App
+      - Cheat
     settings:
       base:
         PRODUCT_NAME: MoggVPN
-        PRODUCT_BUNDLE_IDENTIFIER: com.moggvpn.client
-        SWIFT_OBJC_BRIDGING_HEADER: App/Bridging-Header.h
+        PRODUCT_BUNDLE_IDENTIFIER: app.lumaclient.ios
+        CODE_SIGN_ENTITLEMENTS: App.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: App/Bridge.h
+        CLANG_ENABLE_OBJC_ARC: YES
+        DEPLOYMENT_POSTPROCESSING: YES
+        STRIP_INSTALLED_PRODUCT: YES
+        STRIP_STYLE: all
+        GCC_SYMBOLS_PRIVATE_EXTERN: YES
         HEADER_SEARCH_PATHS:
-          - "$(SRCROOT)/App/ESP/drawing_view"
-          - "$(SRCROOT)/App/ESP/helpers"
-          - "$(SRCROOT)/App/ESP/unity_api"
-          - "$(SRCROOT)/App/ESP/sources"
-          - "$(SRCROOT)/App/ESP/headers"
+          - "$(SRCROOT)/Cheat/headers"
+          - "$(SRCROOT)/Cheat/helpers"
+          - "$(SRCROOT)/Cheat/unity_api"
+          - "$(SRCROOT)/Cheat/drawing_view"
+          - "$(SRCROOT)/Cheat/sources"
+          - "$(SRCROOT)/Cheat/sources/KIF"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-Wl,-undefined,dynamic_lookup"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_NSCameraUsageDescription: "Камера нужна только для сканирования QR-кода подписки MoggVPN."
@@ -43,8 +54,16 @@ targets:
     dependencies:
       - target: Tunnel
         embed: true
-      - framework: AVFoundation.framework
-      - framework: Network.framework
+      # Зависимости из pasta (Makefile PastaWare) + VPN (NetworkExtension/Network)
+      - sdk: UIKit.framework
+      - sdk: Foundation.framework
+      - sdk: QuartzCore.framework
+      - sdk: AVFoundation.framework
+      - sdk: CoreFoundation.framework
+      - sdk: IOKit.framework
+      - sdk: CoreGraphics.framework
+      - sdk: CoreMedia.framework
+      - sdk: Network.framework
   Tunnel:
     type: app-extension
     platform: iOS
@@ -52,7 +71,7 @@ targets:
       - Tunnel
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.moggvpn.client.Tunnel
+        PRODUCT_BUNDLE_IDENTIFIER: app.lumaclient.ios.Tunnel
     dependencies:
       - package: SwiftyXrayKit
     info:

@@ -15,16 +15,17 @@ struct ESPBox {
     CGFloat height;
 };
 
-@interface MenuView : UIView
+@interface RenderPanelView : UIView
 - (instancetype)initWithFrame:(CGRect)frame;
 - (void)handlePan:(UIPanGestureRecognizer *)gesture;
-- (void)centerMenu;
+- (void)centerPanel;
 @end
 
-@interface ESP_View : UIView
+@interface RenderSurfaceView : UIView
 
-@property (nonatomic, strong) MenuView *menuView;
+@property (nonatomic, strong) RenderPanelView *panelView;
 
 - (instancetype)initWithFrame:(CGRect)frame;
-- (void)update_data;
+- (void)tickA;
+- (void)stopRendering;
 @end
