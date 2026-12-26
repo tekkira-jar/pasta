@@ -87,6 +87,7 @@ volatile bool esp_box_corner = false;
 // комбинаций «уголки и засечки сразу» не существует.
 volatile int  esp_box_style = 0;
 volatile bool esp_box_3d = false;
+volatile bool esp_box_3d_corner = false;
 volatile bool esp_line_enabled = false;
 volatile bool esp_line_outline = false;
 volatile bool esp_snapline = false;
