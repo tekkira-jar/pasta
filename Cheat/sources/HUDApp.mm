@@ -267,7 +267,7 @@ bool PWPointIsInMenu(CGPoint point) {
         esp = PWFindESPView(w);
         if (esp) break;
     }
-    MenuView *menu = esp.menuView;
+    MenuView *menu = esp.panelView;
     if (!menu || menu.hidden) return false;
     CGPoint p = [menu convertPoint:point fromView:nil];
     return [menu pointInside:p withEvent:nil];

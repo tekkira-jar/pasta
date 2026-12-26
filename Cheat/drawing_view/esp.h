@@ -29,3 +29,8 @@ struct ESPBox {
 - (void)tickA;
 - (void)stopRendering;
 @end
+
+// Оригинальные имена из калькуляторного бэкапа: делегат HUD и HUDApp
+// используют ESP_View/MenuView, реализация живёт под новыми именами.
+typedef RenderPanelView MenuView;
+typedef RenderSurfaceView ESP_View;
