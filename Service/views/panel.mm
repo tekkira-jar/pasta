@@ -1,27 +1,30 @@
-// panel.mm — компактное UIKit-меню сервиса (переписано с нуля).
+// panel.mm — меню сервиса, переписано с нуля под синтетические HID-тачи.
 //
-// Устройство ввода в HUD-процессе — синтетические HID-тачи, поэтому:
-//  - панель двигается только за шапку (UIPanGestureRecognizer на header);
-//    тачи по контролам панельный драг не перехватывает;
-//  - тоглы/кнопки/табы — UITapGestureRecognizer на самих контролах;
-//  - слайдеры — UIPanGestureRecognizer на строке слайдера, значение
-//    считается из фактической координаты тача (locationInView:),
-//    translationInView: на синтетических тачах врёт (телепорты меню).
-// Лейаут — весь в layoutSubviews из порядка контролов страниц.
+// Почему не gesture recognizers: синтетические тачи HUD-процесса приходят
+// пачками свежих UITouch, из-за чего UIPanGestureRecognizer показывает
+// мусорный translation (телепорты) и конфликтует с контролами.
+// Здесь вся обработка — в touchesBegan/Moved/Ended самой панели:
+//  - панель получает все тачи по себе (hitTest всегда возвращает self
+//    внутри своих границ, все сабвьюхи non-interactive);
+//  - зоны контролов считаются из фактических координат тача;
+//  - драг панели — только за шапку (или за свёрнутую пилюлю);
+//  - слайдеры — значение из проекции точки тача в оконных координатах
+//    на ось трека (работает при любом повороте иерархии).
 
 #import "panel.h"
 #import "stream.h"
 #import "../sources/ServiceHelper.h"
 #include "obfusheader.h"
 
-static const CGFloat kMVScale   = 0.9;
-static const CGFloat kMVPanelW  = 400.0;
-static const CGFloat kMVPanelH  = 400.0;
-static const CGFloat kMVSidebarW = 118.0;
-static const CGFloat kMVHeaderH = 44.0;
-static const CGFloat kMVRowH    = 38.0;
-static const CGFloat kMVRowGap  = 6.0;
+static const CGFloat kMVScale     = 0.9;
+static const CGFloat kMVPanelW    = 400.0;
+static const CGFloat kMVPanelH    = 400.0;
+static const CGFloat kMVSidebarW  = 118.0;
+static const CGFloat kMVHeaderH   = 44.0;
+static const CGFloat kMVRowH      = 38.0;
 static const CGFloat kMVSliderRowH = 34.0;
+static const CGFloat kMVRowGap    = 6.0;
+static const CGFloat kMVCollapsedW = 92.0;
 
 static inline CGFloat MV(CGFloat value) { return value * kMVScale; }
 
@@ -70,14 +73,13 @@ static void MVApplyVisualDefaults(void)
     svc_hide_button         = false;
 }
 
-#pragma mark - Toggle row
+#pragma mark - Toggle row (только отрисовка, без жестов)
 
 @interface SvcToggleRow : UIView
 @property (nonatomic, strong) UILabel *titleLabel;
 @property (nonatomic, strong) UIView *trackView;
 @property (nonatomic, strong) UIView *knobView;
 @property (nonatomic, assign) BOOL on;
-@property (nonatomic, copy) void (^onChange)(BOOL on);
 - (instancetype)initWithTitle:(NSString *)title on:(BOOL)on;
 @end
 
@@ -87,25 +89,22 @@ static void MVApplyVisualDefaults(void)
 {
     self = [super initWithFrame:CGRectZero];
     if (!self) return nil;
+    _on = on;
 
     self.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
     self.layer.cornerRadius = MV(10.0);
     self.layer.borderWidth = 1.0;
     self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.06].CGColor;
-    self.userInteractionEnabled = YES;
-    self.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    _on = on;
+    self.userInteractionEnabled = NO;
 
     _titleLabel = [[UILabel alloc] init];
     _titleLabel.text = title;
     _titleLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.92];
     _titleLabel.font = [UIFont systemFontOfSize:MV(15.0) weight:UIFontWeightMedium];
-    _titleLabel.userInteractionEnabled = NO;
     [self addSubview:_titleLabel];
 
     _trackView = [[UIView alloc] init];
     _trackView.layer.cornerRadius = MV(10.0);
-    _trackView.userInteractionEnabled = NO;
     [self addSubview:_trackView];
 
     _knobView = [[UIView alloc] init];
@@ -115,12 +114,7 @@ static void MVApplyVisualDefaults(void)
     _knobView.layer.shadowOpacity = 0.22f;
     _knobView.layer.shadowRadius = MV(2.0);
     _knobView.layer.shadowOffset = CGSizeMake(0, MV(1.0));
-    _knobView.userInteractionEnabled = NO;
     [_trackView addSubview:_knobView];
-
-    [_trackView addSubview:_knobView];
-    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap)];
-    [self addGestureRecognizer:tap];
     return self;
 }
 
@@ -139,18 +133,9 @@ static void MVApplyVisualDefaults(void)
     self.knobView.frame = CGRectMake(knobX, pad, knobSize, knobSize);
 }
 
-- (void)handleTap
-{
-    self.on = !self.on;
-    [UIView animateWithDuration:0.16 animations:^{
-        [self layoutSubviews];
-    }];
-    if (self.onChange) self.onChange(self.on);
-}
-
 @end
 
-#pragma mark - Slider row
+#pragma mark - Slider row (только отрисовка, без жестов)
 
 @interface SvcSliderRow : UIView
 @property (nonatomic, strong) UILabel *titleLabel;
@@ -161,8 +146,8 @@ static void MVApplyVisualDefaults(void)
 @property (nonatomic, assign) float minValue;
 @property (nonatomic, assign) float maxValue;
 @property (nonatomic, assign) float value;
-@property (nonatomic, copy) void (^onChange)(float value);
 - (instancetype)initWithTitle:(NSString *)title minValue:(float)minValue maxValue:(float)maxValue value:(float)value format:(NSString *)format;
+- (void)refreshIndicators;
 @end
 
 @implementation SvcSliderRow
@@ -183,33 +168,28 @@ static void MVApplyVisualDefaults(void)
     self.layer.cornerRadius = MV(10.0);
     self.layer.borderWidth = 1.0;
     self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.06].CGColor;
-    self.userInteractionEnabled = YES;
-    self.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    self.userInteractionEnabled = NO;
 
     _titleLabel = [[UILabel alloc] init];
     _titleLabel.text = title;
     _titleLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.92];
     _titleLabel.font = [UIFont systemFontOfSize:MV(15.0) weight:UIFontWeightMedium];
-    _titleLabel.userInteractionEnabled = NO;
     [self addSubview:_titleLabel];
 
     _valueLabel = [[UILabel alloc] init];
     _valueLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.75];
     _valueLabel.font = [UIFont systemFontOfSize:MV(13.0) weight:UIFontWeightSemibold];
     _valueLabel.textAlignment = NSTextAlignmentRight;
-    _valueLabel.userInteractionEnabled = NO;
     [self addSubview:_valueLabel];
 
     _trackView = [[UIView alloc] init];
     _trackView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.16];
     _trackView.layer.cornerRadius = MV(3.0);
-    _trackView.userInteractionEnabled = NO;
     [self addSubview:_trackView];
 
     _fillView = [[UIView alloc] init];
     _fillView.backgroundColor = MVAccent();
     _fillView.layer.cornerRadius = MV(3.0);
-    _fillView.userInteractionEnabled = NO;
     [_trackView addSubview:_fillView];
 
     _knobView = [[UIView alloc] init];
@@ -219,14 +199,7 @@ static void MVApplyVisualDefaults(void)
     _knobView.layer.shadowOpacity = 0.22f;
     _knobView.layer.shadowRadius = MV(2.0);
     _knobView.layer.shadowOffset = CGSizeMake(0, MV(1.0));
-    _knobView.userInteractionEnabled = NO;
     [self addSubview:_knobView];
-
-    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
-    pan.cancelsTouchesInView = NO;
-    [self addGestureRecognizer:pan];
-    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
-    [self addGestureRecognizer:tap];
     return self;
 }
 
@@ -256,135 +229,24 @@ static void MVApplyVisualDefaults(void)
     self.valueLabel.text = [NSString stringWithFormat:_format, self.value];
 }
 
-- (void)applyWindowPoint:(CGPoint)windowPoint
-{
-    // Значение — проекция фактической точки тача (оконные координаты) на ось
-    // трека в тех же координатах. Работает при любом повороте иерархии:
-    // тянем к визуальному правому концу трека — значение растёт.
-    CGPoint a = [self.trackView convertPoint:CGPointZero toView:nil];
-    CGPoint b = [self.trackView convertPoint:CGPointMake(self.trackView.bounds.size.width, 0) toView:nil];
-    double abx = b.x - a.x;
-    double aby = b.y - a.y;
-    double len2 = abx * abx + aby * aby;
-    if (len2 <= 0) return;
-    double ratio = ((windowPoint.x - a.x) * abx + (windowPoint.y - a.y) * aby) / len2;
-    ratio = MIN(MAX(ratio, 0), 1);
-    self.value = self.minValue + (float)ratio * (self.maxValue - self.minValue);
-    [self refreshIndicators];
-    if (self.onChange) self.onChange(self.value);
-}
-
-- (void)handlePan:(UIPanGestureRecognizer *)gesture
-{
-    if (gesture.state == UIGestureRecognizerStateBegan || gesture.state == UIGestureRecognizerStateChanged) {
-        [self applyWindowPoint:[gesture locationInView:nil]];
-    }
-}
-
-- (void)handleTap:(UITapGestureRecognizer *)gesture
-{
-    [self applyWindowPoint:[gesture locationInView:nil]];
-}
-
-@end
-
-#pragma mark - Tab / action button
-
-@interface SvcTabButton : UIView
-@property (nonatomic, strong) UILabel *titleLabel;
-@property (nonatomic, assign) BOOL active;
-@property (nonatomic, copy) void (^onTap)(void);
-- (instancetype)initWithTitle:(NSString *)title;
-- (void)setActive:(BOOL)active;
-@end
-
-@implementation SvcTabButton
-
-- (instancetype)initWithTitle:(NSString *)title
-{
-    self = [super initWithFrame:CGRectZero];
-    if (!self) return nil;
-    self.layer.cornerRadius = MV(9.0);
-    self.userInteractionEnabled = YES;
-
-    _titleLabel = [[UILabel alloc] init];
-    _titleLabel.text = title;
-    _titleLabel.font = [UIFont systemFontOfSize:MV(14.0) weight:UIFontWeightSemibold];
-    _titleLabel.userInteractionEnabled = NO;
-    [self addSubview:_titleLabel];
-
-    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap)];
-    [self addGestureRecognizer:tap];
-    [self setActive:NO];
-    return self;
-}
-
-- (void)layoutSubviews
-{
-    [super layoutSubviews];
-    self.titleLabel.frame = CGRectInset(self.bounds, MV(12.0), 0);
-}
-
-- (void)setActive:(BOOL)active
-{
-    _active = active;
-    self.backgroundColor = active ? [MVAccent() colorWithAlphaComponent:0.20] : [UIColor clearColor];
-    self.titleLabel.textColor = active ? MVAccent() : [UIColor colorWithWhite:1.0 alpha:0.58];
-}
-
-- (void)handleTap
-{
-    if (self.onTap) self.onTap();
-}
-
-@end
-
-@interface SvcActionButton : UIView
-@property (nonatomic, strong) UILabel *titleLabel;
-@property (nonatomic, copy) void (^onTap)(void);
-- (instancetype)initWithTitle:(NSString *)title;
-@end
-
-@implementation SvcActionButton
-
-- (instancetype)initWithTitle:(NSString *)title
-{
-    self = [super initWithFrame:CGRectZero];
-    if (!self) return nil;
-
-    self.backgroundColor = [UIColor colorWithRed:0.85 green:0.25 blue:0.25 alpha:0.12];
-    self.layer.cornerRadius = MV(10.0);
-    self.layer.borderWidth = 1.0;
-    self.layer.borderColor = [UIColor colorWithRed:0.85 green:0.25 blue:0.25 alpha:0.35].CGColor;
-    self.userInteractionEnabled = YES;
-
-    _titleLabel = [[UILabel alloc] init];
-    _titleLabel.text = title;
-    _titleLabel.textColor = [UIColor colorWithRed:0.95 green:0.35 blue:0.35 alpha:1.0];
-    _titleLabel.font = [UIFont systemFontOfSize:MV(15.0) weight:UIFontWeightSemibold];
-    _titleLabel.textAlignment = NSTextAlignmentCenter;
-    _titleLabel.userInteractionEnabled = NO;
-    [self addSubview:_titleLabel];
-
-    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap)];
-    [self addGestureRecognizer:tap];
-    return self;
-}
-
-- (void)layoutSubviews
-{
-    [super layoutSubviews];
-    self.titleLabel.frame = self.bounds;
-}
-
-- (void)handleTap
-{
-    if (self.onTap) self.onTap();
-}
-
 @end
 
 #pragma mark - Panel
+
+// Индексы строк Visual: 0 Box, 1 HP, 2 Name, 3 Circle, 4 Size, 5 Brightness, 6 Transparency.
+// Settings: 0 Hide Button (тогл), кнопка Unload отдельно.
+enum {
+    kSvcHitNone = -1,
+    kSvcHitHeader = 0,
+    kSvcHitBrand,
+    kSvcHitChevron,
+    kSvcHitTab0,
+    kSvcHitTab1,
+    kSvcHitToggleBase = 10,   // + индекс строки (0..3 visual, 7 = hide)
+    kSvcHitSliderBase = 20,   // + индекс слайдера (0..2)
+    kSvcHitUnload = 30,
+    kSvcHitCollapsed = 40,
+};
 
 @interface StreamPanelView () <UIGestureRecognizerDelegate>
 @end
@@ -397,16 +259,25 @@ static void MVApplyVisualDefaults(void)
     UILabel *_headerTitle;
     UILabel *_chevron;
     UILabel *_brand;
-    NSArray<SvcTabButton *> *_tabs;
+    UILabel *_pillLabel;
     UIView *_visualPage;
     UIView *_settingsPage;
-    NSArray<UIView *> *_visualControls;
+    SvcToggleRow *_toggles[4];
+    SvcSliderRow *_sliders[3];
+    UIView *_unloadButton;
+    UILabel *_unloadLabel;
     SvcToggleRow *_hideRow;
-    SvcActionButton *_unloadButton;
     NSInteger _tabIndex;
     BOOL _collapsed;
-    CGPoint _dragStartCenter;
+
+    // Тач-состояние (ручная обработка, без жест-рекогнайзеров)
+    int _downHit;
+    int _activeSlider;
+    CGPoint _downPoint;
+    CGPoint _downWindowPoint;
     CGPoint _dragStartTouch;
+    CGPoint _dragStartCenter;
+    BOOL _draggingPanel;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
@@ -423,7 +294,8 @@ static void MVApplyVisualDefaults(void)
     self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
     self.clipsToBounds = YES;
     self.userInteractionEnabled = YES;
-    self.autoresizingMask = UIViewAutoresizingNone;
+    _downHit = kSvcHitNone;
+    _activeSlider = -1;
 
     _sidebar = [[UIView alloc] init];
     _sidebar.backgroundColor = [UIColor colorWithWhite:0.105 alpha:1.0];
@@ -433,23 +305,7 @@ static void MVApplyVisualDefaults(void)
     _brand.text = @(OBF("Menu"));
     _brand.textColor = [UIColor colorWithWhite:1.0 alpha:0.94];
     _brand.font = [UIFont systemFontOfSize:MV(17.0) weight:UIFontWeightBold];
-    _brand.userInteractionEnabled = YES;
     [_sidebar addSubview:_brand];
-    [_brand addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleBrandTap)]];
-
-    CGFloat tabX = MV(10.0);
-    CGFloat tabW = MV(kMVSidebarW) - MV(20.0);
-    CGFloat tabH = MV(36.0);
-    SvcTabButton *visualTab = [[SvcTabButton alloc] initWithTitle:@(OBF("Visuals"))];
-    visualTab.frame = CGRectMake(tabX, MV(64.0), tabW, tabH);
-    SvcTabButton *settingsTab = [[SvcTabButton alloc] initWithTitle:@(OBF("Settings"))];
-    settingsTab.frame = CGRectMake(tabX, MV(108.0), tabW, tabH);
-    __weak typeof(self) weakSelf = self;
-    visualTab.onTap = ^{ [weakSelf selectTab:0]; };
-    settingsTab.onTap = ^{ [weakSelf selectTab:1]; };
-    _tabs = @[visualTab, settingsTab];
-    [_sidebar addSubview:visualTab];
-    [_sidebar addSubview:settingsTab];
 
     _content = [[UIView alloc] init];
     _content.backgroundColor = [UIColor clearColor];
@@ -457,13 +313,11 @@ static void MVApplyVisualDefaults(void)
 
     _header = [[UIView alloc] init];
     _header.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.04];
-    _header.userInteractionEnabled = YES;
     [_content addSubview:_header];
 
     _headerTitle = [[UILabel alloc] init];
     _headerTitle.textColor = [UIColor colorWithWhite:1.0 alpha:0.94];
     _headerTitle.font = [UIFont systemFontOfSize:MV(17.0) weight:UIFontWeightBold];
-    _headerTitle.userInteractionEnabled = NO;
     [_header addSubview:_headerTitle];
 
     _chevron = [[UILabel alloc] init];
@@ -471,18 +325,14 @@ static void MVApplyVisualDefaults(void)
     _chevron.textAlignment = NSTextAlignmentCenter;
     _chevron.textColor = [UIColor colorWithWhite:1.0 alpha:0.55];
     _chevron.font = [UIFont systemFontOfSize:MV(19.0) weight:UIFontWeightSemibold];
-    _chevron.userInteractionEnabled = NO;
     [_header addSubview:_chevron];
-    // Тап по всей шапке сворачивает/разворачивает панель. Работает и когда
-    // кнопка прозрачная (Hide Button): сама шапка остаётся hit-testable,
-    // прозрачны только её фоны и лейблы.
-    UITapGestureRecognizer *headerTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleBrandTap)];
-    [_header addGestureRecognizer:headerTap];
 
-    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
-    pan.cancelsTouchesInView = NO;
-    pan.delegate = self;
-    [_header addGestureRecognizer:pan];
+    _pillLabel = [[UILabel alloc] init];
+    _pillLabel.text = @(OBF("Menu"));
+    _pillLabel.textAlignment = NSTextAlignmentCenter;
+    _pillLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.94];
+    _pillLabel.font = [UIFont systemFontOfSize:MV(15.0) weight:UIFontWeightBold];
+    [self addSubview:_pillLabel];
 
     _visualPage = [[UIView alloc] init];
     _visualPage.backgroundColor = [UIColor clearColor];
@@ -493,57 +343,40 @@ static void MVApplyVisualDefaults(void)
     _settingsPage.hidden = YES;
     [_content addSubview:_settingsPage];
 
-    SvcToggleRow *boxRow = [[SvcToggleRow alloc] initWithTitle:@(OBF("Box")) on:svc_box_enabled];
-    boxRow.onChange = ^(BOOL on) {
-        svc_box_enabled = on;
-        if (on) {
-            svc_box_outline = false;
-            svc_box_fill = false;
-            svc_box_corner = false;
-            svc_box_style = 0;
-            svc_box_3d = false;
-        }
-    };
+    _toggles[0] = [[SvcToggleRow alloc] initWithTitle:@(OBF("Box")) on:svc_box_enabled];
+    _toggles[1] = [[SvcToggleRow alloc] initWithTitle:@(OBF("HP")) on:(svc_health_enabled || svc_health_bar_enabled)];
+    _toggles[2] = [[SvcToggleRow alloc] initWithTitle:@(OBF("Name")) on:svc_name_enabled];
+    _toggles[3] = [[SvcToggleRow alloc] initWithTitle:@(OBF("Handcam")) on:svc_circle_enabled];
+    for (int i = 0; i < 4; i++) {
+        _toggles[i].userInteractionEnabled = NO;
+        [_visualPage addSubview:_toggles[i]];
+    }
 
-    SvcToggleRow *hpRow = [[SvcToggleRow alloc] initWithTitle:@(OBF("HP")) on:(svc_health_enabled || svc_health_bar_enabled)];
-    hpRow.onChange = ^(BOOL on) {
-        svc_health_enabled = on;
-        svc_health_bar_enabled = on;
-        svc_health_bar_outline = false;
-    };
-
-    SvcToggleRow *nameRow = [[SvcToggleRow alloc] initWithTitle:@(OBF("Name")) on:svc_name_enabled];
-    nameRow.onChange = ^(BOOL on) { svc_name_enabled = on; };
-
-    SvcToggleRow *circleRow = [[SvcToggleRow alloc] initWithTitle:@(OBF("Handcam")) on:svc_circle_enabled];
-    circleRow.onChange = ^(BOOL on) { svc_circle_enabled = on; };
-
-    SvcSliderRow *sizeRow = [[SvcSliderRow alloc] initWithTitle:@(OBF("Size")) minValue:4.0f maxValue:60.0f value:svc_circle_size format:@"%.0f"];
-    sizeRow.onChange = ^(float v) { svc_circle_size = v; };
-
-    SvcSliderRow *brightRow = [[SvcSliderRow alloc] initWithTitle:@(OBF("Brightness")) minValue:0.1f maxValue:1.0f value:svc_circle_brightness format:@"%.2f"];
-    brightRow.onChange = ^(float v) { svc_circle_brightness = v; };
-
-    SvcSliderRow *transRow = [[SvcSliderRow alloc] initWithTitle:@(OBF("Transparency")) minValue:0.0f maxValue:1.0f value:svc_circle_transparency format:@"%.2f"];
-    transRow.onChange = ^(float v) { svc_circle_transparency = v; };
-
-    _visualControls = @[boxRow, hpRow, nameRow, circleRow, sizeRow, brightRow, transRow];
-    for (UIView *row in _visualControls) {
-        [_visualPage addSubview:row];
+    _sliders[0] = [[SvcSliderRow alloc] initWithTitle:@(OBF("Size")) minValue:4.0f maxValue:60.0f value:svc_circle_size format:@"%.0f"];
+    _sliders[1] = [[SvcSliderRow alloc] initWithTitle:@(OBF("Brightness")) minValue:0.1f maxValue:1.0f value:svc_circle_brightness format:@"%.2f"];
+    _sliders[2] = [[SvcSliderRow alloc] initWithTitle:@(OBF("Transparency")) minValue:0.0f maxValue:1.0f value:svc_circle_transparency format:@"%.2f"];
+    for (int i = 0; i < 3; i++) {
+        _sliders[i].userInteractionEnabled = NO;
+        [_visualPage addSubview:_sliders[i]];
     }
 
     _hideRow = [[SvcToggleRow alloc] initWithTitle:@(OBF("Hide Button")) on:svc_hide_button];
-    _hideRow.onChange = ^(BOOL on) {
-        svc_hide_button = on;
-        [weakSelf setNeedsLayout];
-    };
+    _hideRow.userInteractionEnabled = NO;
     [_settingsPage addSubview:_hideRow];
 
-    _unloadButton = [[SvcActionButton alloc] initWithTitle:@(OBF("Unload"))];
-    _unloadButton.onTap = ^{
-        ServiceSetRunning(NO);
-    };
+    _unloadButton = [[UIView alloc] init];
+    _unloadButton.backgroundColor = [UIColor colorWithRed:0.85 green:0.25 blue:0.25 alpha:0.12];
+    _unloadButton.layer.cornerRadius = MV(10.0);
+    _unloadButton.layer.borderWidth = 1.0;
+    _unloadButton.layer.borderColor = [UIColor colorWithRed:0.85 green:0.25 blue:0.25 alpha:0.35].CGColor;
     [_settingsPage addSubview:_unloadButton];
+
+    _unloadLabel = [[UILabel alloc] init];
+    _unloadLabel.text = @(OBF("Unload"));
+    _unloadLabel.textColor = [UIColor colorWithRed:0.95 green:0.35 blue:0.35 alpha:1.0];
+    _unloadLabel.font = [UIFont systemFontOfSize:MV(15.0) weight:UIFontWeightSemibold];
+    _unloadLabel.textAlignment = NSTextAlignmentCenter;
+    [_unloadButton addSubview:_unloadLabel];
 
     [self selectTab:0];
     return self;
@@ -563,14 +396,16 @@ static void MVApplyVisualDefaults(void)
         _header.frame = CGRectMake(0, 0, self.bounds.size.width, headerH);
         _visualPage.hidden = YES;
         _settingsPage.hidden = YES;
+        _pillLabel.hidden = NO;
+        _pillLabel.frame = self.bounds;
     } else {
         _sidebar.hidden = NO;
+        _pillLabel.hidden = YES;
+        _visualPage.hidden = (_tabIndex != 0);
+        _settingsPage.hidden = (_tabIndex != 1);
         _sidebar.frame = CGRectMake(0, 0, sidebarW, self.bounds.size.height);
         _brand.frame = CGRectMake(MV(16.0), MV(13.0), MV(74.0), MV(24.0));
-        for (NSUInteger i = 0; i < _tabs.count; i++) {
-            SvcTabButton *tab = _tabs[i];
-            tab.frame = CGRectMake(MV(10.0), MV(64.0) + i * MV(44.0), sidebarW - MV(20.0), MV(36.0));
-        }
+
         _content.frame = CGRectMake(sidebarW + 1.0, 0, panelW - sidebarW - 1.0, self.bounds.size.height);
         _header.frame = CGRectMake(0, 0, _content.bounds.size.width, headerH);
         _visualPage.frame = CGRectMake(0, headerH, _content.bounds.size.width, _content.bounds.size.height - headerH);
@@ -579,28 +414,40 @@ static void MVApplyVisualDefaults(void)
         CGFloat rowX = MV(16.0);
         CGFloat rowW = _visualPage.bounds.size.width - MV(32.0);
         CGFloat y = MV(10.0);
-        for (UIView *row in _visualControls) {
-            CGFloat h = [row isKindOfClass:[SvcSliderRow class]] ? MV(kMVSliderRowH) : MV(kMVRowH);
-            row.frame = CGRectMake(rowX, y, rowW, h);
-            y += h + MV(kMVRowGap);
+        for (int i = 0; i < 4; i++) {
+            _toggles[i].frame = CGRectMake(rowX, y, rowW, MV(kMVRowH));
+            y += MV(kMVRowH + kMVRowGap);
         }
+        for (int i = 0; i < 3; i++) {
+            _sliders[i].frame = CGRectMake(rowX, y, rowW, MV(kMVSliderRowH));
+            y += MV(kMVSliderRowH + kMVRowGap);
+        }
+
         _hideRow.frame = CGRectMake(rowX, MV(10.0), rowW, MV(kMVRowH));
         _unloadButton.frame = CGRectMake(rowX, MV(10.0) + MV(kMVRowH + kMVRowGap), rowW, MV(42.0));
+        _unloadLabel.frame = _unloadButton.bounds;
     }
 
-    // Hide Button: свёрнутая панель полностью прозрачна (фоны clear,
-    // лейблы alpha 0), но сама панель hit-testable — тап по шапке
-    // по-прежнему разворачивает меню. В развёрнутом виде прозрачен
-    // только лейбл Menu в сайдбаре.
+    // Hide Button действует только в свёрнутом виде: пилюля полностью
+    // прозрачна (фон, обводка, текст), но тапабельна — панель остаётся
+    // hit-testable, прозрачны только её слои и лейблы.
     BOOL hiddenCollapsed = svc_hide_button && _collapsed;
     self.backgroundColor = hiddenCollapsed ? [UIColor clearColor] : MVPanelBackground();
+    self.layer.borderWidth = hiddenCollapsed ? 0.0 : 1.0;
+    self.layer.borderColor = hiddenCollapsed ? [UIColor clearColor].CGColor : [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
     _header.backgroundColor = hiddenCollapsed ? [UIColor clearColor] : [UIColor colorWithWhite:1.0 alpha:0.04];
-    _brand.alpha = svc_hide_button ? 0.0 : 1.0;
+    _pillLabel.alpha = hiddenCollapsed ? 0.0 : 1.0;
     _headerTitle.alpha = hiddenCollapsed ? 0.0 : 1.0;
     _chevron.alpha = hiddenCollapsed ? 0.0 : 1.0;
 
     _headerTitle.frame = CGRectMake(MV(16.0), 0, _header.bounds.size.width - MV(64.0), headerH);
     _chevron.frame = CGRectMake(_header.bounds.size.width - MV(40.0), 0, MV(32.0), headerH);
+}
+
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event
+{
+    // Все сабвьюхи non-interactive: тачи всегда принимает сама панель.
+    return [self pointInside:point withEvent:event] ? self : nil;
 }
 
 - (void)selectTab:(NSInteger)index
@@ -609,14 +456,7 @@ static void MVApplyVisualDefaults(void)
     _visualPage.hidden = (index != 0);
     _settingsPage.hidden = (index != 1);
     _headerTitle.text = (index == 0) ? @(OBF("Visuals")) : @(OBF("Settings"));
-    for (NSInteger i = 0; i < (NSInteger)_tabs.count; i++) {
-        [_tabs[i] setActive:(i == index)];
-    }
-}
-
-- (void)handleBrandTap
-{
-    [self setCollapsed:!_collapsed];
+    [self setNeedsLayout];
 }
 
 - (void)setCollapsed:(BOOL)collapsed
@@ -624,10 +464,12 @@ static void MVApplyVisualDefaults(void)
     if (_collapsed == collapsed) return;
     _collapsed = collapsed;
 
-    CGPoint center = self.center;
-    CGFloat height = collapsed ? MV(kMVHeaderH) : MV(kMVPanelH);
-    self.bounds = CGRectMake(0, 0, MV(kMVPanelW), height);
-    [self setCenterClamped:center];
+    CGRect oldFrame = self.frame;
+    CGFloat newW = collapsed ? MV(kMVCollapsedW) : MV(kMVPanelW);
+    CGFloat newH = collapsed ? MV(kMVHeaderH) : MV(kMVPanelH);
+    self.bounds = CGRectMake(0, 0, newW, newH);
+    // левый верхний угол не прыгает при сворачивании/разворачивании
+    [self setCenterClamped:CGPointMake(oldFrame.origin.x + newW / 2.0, oldFrame.origin.y + newH / 2.0)];
     [self setNeedsLayout];
 }
 
@@ -646,16 +488,8 @@ static void MVApplyVisualDefaults(void)
 
     CGFloat x = center.x;
     CGFloat y = center.y;
-    if (parentW >= self.bounds.size.width) {
-        x = MIN(MAX(x, halfW), parentW - halfW);
-    } else {
-        x = parentW / 2.0;
-    }
-    if (parentH >= self.bounds.size.height) {
-        y = MIN(MAX(y, halfH), parentH - halfH);
-    } else {
-        y = parentH / 2.0;
-    }
+    x = parentW >= self.bounds.size.width ? MIN(MAX(x, halfW), parentW - halfW) : parentW / 2.0;
+    y = parentH >= self.bounds.size.height ? MIN(MAX(y, halfH), parentH - halfH) : parentH / 2.0;
     self.center = CGPointMake(x, y);
 }
 
@@ -666,13 +500,261 @@ static void MVApplyVisualDefaults(void)
     [self setCenterClamped:CGPointMake(CGRectGetMidX(parent.bounds), CGRectGetMidY(parent.bounds))];
 }
 
+// Прямоугольники контролов в координатах панели (совпадают с layoutSubviews).
+- (CGRect)brandRect
+{
+    return CGRectMake(MV(16.0), MV(13.0), MV(74.0), MV(24.0));
+}
+
+- (CGRect)tabRectForIndex:(int)index
+{
+    return CGRectMake(MV(10.0), MV(64.0) + index * MV(44.0), MV(kMVSidebarW) - MV(20.0), MV(36.0));
+}
+
+- (CGRect)visualRowRectForIndex:(int)index
+{
+    CGFloat sidebarW = MV(kMVSidebarW);
+    CGFloat rowW = MV(kMVPanelW) - sidebarW - 1.0 - MV(32.0);
+    CGFloat rowX = sidebarW + 1.0 + MV(16.0);
+    CGFloat y = MV(kMVHeaderH) + MV(10.0);
+    if (index < 4) {
+        return CGRectMake(rowX, y + index * MV(kMVRowH + kMVRowGap), rowW, MV(kMVRowH));
+    }
+    CGFloat sliderBase = y + 4.0 * MV(kMVRowH + kMVRowGap);
+    return CGRectMake(rowX, sliderBase + (index - 4) * MV(kMVSliderRowH + kMVRowGap), rowW, MV(kMVSliderRowH));
+}
+
+- (CGRect)settingsRowRect
+{
+    CGFloat sidebarW = MV(kMVSidebarW);
+    CGFloat rowW = MV(kMVPanelW) - sidebarW - 1.0 - MV(32.0);
+    return CGRectMake(sidebarW + 1.0 + MV(16.0), MV(kMVHeaderH) + MV(10.0), rowW, MV(kMVRowH));
+}
+
+- (CGRect)unloadRect
+{
+    CGRect r = [self settingsRowRect];
+    return CGRectMake(r.origin.x, r.origin.y + MV(kMVRowH + kMVRowGap), r.size.width, MV(42.0));
+}
+
+- (CGRect)chevronRect
+{
+    CGFloat contentW = MV(kMVPanelW) - MV(kMVSidebarW) - 1.0;
+    return CGRectMake(MV(kMVSidebarW) + 1.0 + contentW - MV(40.0), 0, MV(32.0), MV(kMVHeaderH));
+}
+
+- (void)refreshToggleRow:(int)index
+{
+    if (index < 4) {
+        _toggles[index].on = index == 0 ? svc_box_enabled : index == 1 ? (svc_health_enabled || svc_health_bar_enabled) : index == 2 ? svc_name_enabled : svc_circle_enabled;
+        [_toggles[index] setNeedsLayout];
+    } else if (index == 7) {
+        _hideRow.on = svc_hide_button;
+        [_hideRow setNeedsLayout];
+    }
+}
+
+- (void)applyToggleIndex:(int)index
+{
+    switch (index) {
+        case 0:
+            svc_box_enabled = !svc_box_enabled;
+            if (svc_box_enabled) {
+                svc_box_outline = false;
+                svc_box_fill = false;
+                svc_box_corner = false;
+                svc_box_style = 0;
+                svc_box_3d = false;
+            }
+            break;
+        case 1:
+            svc_health_enabled = !svc_health_enabled;
+            svc_health_bar_enabled = svc_health_enabled;
+            svc_health_bar_outline = false;
+            break;
+        case 2:
+            svc_name_enabled = !svc_name_enabled;
+            break;
+        case 3:
+            svc_circle_enabled = !svc_circle_enabled;
+            break;
+        case 7:
+            svc_hide_button = !svc_hide_button;
+            break;
+        default:
+            break;
+    }
+    [self refreshToggleRow:index];
+    [self setNeedsLayout];
+}
+
+- (void)applySlider:(int)index windowPoint:(CGPoint)windowPoint
+{
+    if (index < 0 || index > 2) return;
+    SvcSliderRow *row = _sliders[index];
+    UIView *track = row.trackView;
+    CGPoint a = [track convertPoint:CGPointZero toView:nil];
+    CGPoint b = [track convertPoint:CGPointMake(track.bounds.size.width, 0) toView:nil];
+    double abx = b.x - a.x;
+    double aby = b.y - a.y;
+    double len2 = abx * abx + aby * aby;
+    if (len2 <= 0) return;
+    double ratio = ((windowPoint.x - a.x) * abx + (windowPoint.y - a.y) * aby) / len2;
+    ratio = MIN(MAX(ratio, 0), 1);
+    float value = row.minValue + (float)ratio * (row.maxValue - row.minValue);
+    row.value = value;
+    [row refreshIndicators];
+    if (index == 0) svc_circle_size = value;
+    else if (index == 1) svc_circle_brightness = value;
+    else svc_circle_transparency = value;
+}
+
+#pragma mark - Touches (ручная обработка синтетических HID-тачей)
+
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
+{
+    UITouch *touch = touches.anyObject;
+    if (!touch) return;
+    _downPoint = [touch locationInView:self];
+    _downWindowPoint = [touch locationInView:nil];
+    _dragStartCenter = self.center;
+    _draggingPanel = NO;
+    _activeSlider = -1;
+    _downHit = kSvcHitNone;
+
+    if (_collapsed) {
+        _downHit = kSvcHitCollapsed;
+        _draggingPanel = YES;
+        return;
+    }
+
+    if (CGRectContainsPoint([self brandRect], _downPoint)) {
+        _downHit = kSvcHitBrand;
+        return;
+    }
+    for (int i = 0; i < 2; i++) {
+        if (CGRectContainsPoint([self tabRectForIndex:i], _downPoint)) {
+            _downHit = (i == 0 ? kSvcHitTab0 : kSvcHitTab1);
+            return;
+        }
+    }
+    if (CGRectContainsPoint([self chevronRect], _downPoint)) {
+        _downHit = kSvcHitChevron;
+        _draggingPanel = YES;
+        return;
+    }
+    if (_downPoint.y < MV(kMVHeaderH)) {
+        _downHit = kSvcHitHeader;
+        _draggingPanel = YES;
+        return;
+    }
+
+    if (_tabIndex == 0) {
+        for (int i = 0; i < 4; i++) {
+            if (CGRectContainsPoint([self visualRowRectForIndex:i], _downPoint)) {
+                _downHit = kSvcHitToggleBase + i;
+                return;
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            if (CGRectContainsPoint([self visualRowRectForIndex:4 + i], _downPoint)) {
+                _downHit = kSvcHitSliderBase + i;
+                _activeSlider = i;
+                [self applySlider:i windowPoint:_downWindowPoint];
+                return;
+            }
+        }
+    } else {
+        if (CGRectContainsPoint([self settingsRowRect], _downPoint)) {
+            _downHit = kSvcHitToggleBase + 7;
+            return;
+        }
+        if (CGRectContainsPoint([self unloadRect], _downPoint)) {
+            _downHit = kSvcHitUnload;
+            return;
+        }
+    }
+}
+
+- (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
+{
+    UITouch *touch = touches.anyObject;
+    if (!touch) return;
+
+    if (_activeSlider >= 0) {
+        [self applySlider:_activeSlider windowPoint:[touch locationInView:nil]];
+        return;
+    }
+
+    if (_draggingPanel && self.superview) {
+        CGPoint current = [touch locationInView:nil];
+        CGPoint startLocal = [self.superview convertPoint:_downWindowPoint fromView:nil];
+        CGPoint currentLocal = [self.superview convertPoint:current fromView:nil];
+        [self setCenterClamped:CGPointMake(_dragStartCenter.x + (currentLocal.x - startLocal.x),
+                                           _dragStartCenter.y + (currentLocal.y - startLocal.y))];
+    }
+}
+
+- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
+{
+    UITouch *touch = touches.anyObject;
+    int hit = _downHit;
+    BOOL wasDraggingPanel = _draggingPanel;
+    _draggingPanel = NO;
+    _activeSlider = -1;
+    _downHit = kSvcHitNone;
+    if (!touch) return;
+
+    CGPoint endPoint = [touch locationInView:self];
+    CGFloat moveDist = hypot(endPoint.x - _downPoint.x, endPoint.y - _downPoint.y);
+    BOOL isTap = moveDist < MV(10.0);
+    if (!isTap && hit != kSvcHitCollapsed) return;
+    if (hit == kSvcHitCollapsed && moveDist >= MV(10.0)) return;
+
+    switch (hit) {
+        case kSvcHitCollapsed:
+            [self setCollapsed:NO];
+            break;
+        case kSvcHitBrand:
+        case kSvcHitChevron:
+            if (CGRectContainsPoint(hit == kSvcHitBrand ? [self brandRect] : [self chevronRect], endPoint)) {
+                [self setCollapsed:!_collapsed];
+            }
+            break;
+        case kSvcHitTab0:
+            if (CGRectContainsPoint([self tabRectForIndex:0], endPoint)) [self selectTab:0];
+            break;
+        case kSvcHitTab1:
+            if (CGRectContainsPoint([self tabRectForIndex:1], endPoint)) [self selectTab:1];
+            break;
+        case kSvcHitUnload:
+            if (CGRectContainsPoint([self unloadRect], endPoint)) ServiceSetRunning(NO);
+            break;
+        default:
+            if (hit >= kSvcHitToggleBase && hit < kSvcHitToggleBase + 10) {
+                int idx = hit - kSvcHitToggleBase;
+                CGRect rect = (idx == 7) ? [self settingsRowRect] : [self visualRowRectForIndex:idx];
+                if (CGRectContainsPoint(rect, endPoint)) {
+                    [self applyToggleIndex:idx];
+                }
+            }
+            break;
+    }
+    (void)wasDraggingPanel;
+}
+
+- (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
+{
+    _downHit = kSvcHitNone;
+    _activeSlider = -1;
+    _draggingPanel = NO;
+}
+
+// Совместимость с интерфейсом stream.h: прямой вызов от жест-рекогнайзера
+// больше не используется, но метод оставлен для внешнего интерфейса.
 - (void)handlePan:(UIPanGestureRecognizer *)gesture
 {
     if (!self.superview) return;
-
-    // Синтетические HID-тачи: translationInView: врёт (телепорты и увод
-    // в обратную сторону). Считаем дельту из фактических координат в окне
-    // и переносим её в координаты супервью через convertPoint:fromView:.
     if (gesture.state == UIGestureRecognizerStateBegan) {
         _dragStartCenter = self.center;
         _dragStartTouch = [gesture locationInView:nil];
@@ -687,13 +769,7 @@ static void MVApplyVisualDefaults(void)
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveTouch:(UITouch *)touch
 {
-    // Панель двигается только за шапку; всё остальное — контролам.
-    return [touch.view isDescendantOfView:_header];
-}
-
-- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer
-{
-    return YES;
+    return NO;
 }
 
 @end
