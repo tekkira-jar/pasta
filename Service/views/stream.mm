@@ -110,6 +110,7 @@ volatile bool  svc_circle_enabled     = false;
 volatile float svc_circle_size        = 12.0f;
 volatile float svc_circle_brightness  = 1.0f;
 volatile float svc_circle_transparency = 0.15f;
+volatile bool  svc_hide_button        = false;
 
 // Сколько костей предлагает меню (tt.mm, сетка на экране Aim) и полная маска
 // выбора. Число пунктов меню и порядок case в AimMenuToBone — это одно и то

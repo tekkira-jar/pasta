@@ -67,6 +67,7 @@ static void MVApplyVisualDefaults(void)
     svc_circle_size         = 12.0f;
     svc_circle_brightness   = 1.0f;
     svc_circle_transparency = 0.15f;
+    svc_hide_button         = false;
 }
 
 #pragma mark - Toggle row
@@ -400,6 +401,7 @@ static void MVApplyVisualDefaults(void)
     UIView *_visualPage;
     UIView *_settingsPage;
     NSArray<UIView *> *_visualControls;
+    SvcToggleRow *_hideRow;
     SvcActionButton *_unloadButton;
     NSInteger _tabIndex;
     BOOL _collapsed;
@@ -469,9 +471,13 @@ static void MVApplyVisualDefaults(void)
     _chevron.textAlignment = NSTextAlignmentCenter;
     _chevron.textColor = [UIColor colorWithWhite:1.0 alpha:0.55];
     _chevron.font = [UIFont systemFontOfSize:MV(19.0) weight:UIFontWeightSemibold];
-    _chevron.userInteractionEnabled = YES;
+    _chevron.userInteractionEnabled = NO;
     [_header addSubview:_chevron];
-    [_chevron addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleBrandTap)]];
+    // Тап по всей шапке сворачивает/разворачивает панель. Работает и когда
+    // кнопка прозрачная (Hide Button): сама шапка остаётся hit-testable,
+    // прозрачны только её фоны и лейблы.
+    UITapGestureRecognizer *headerTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleBrandTap)];
+    [_header addGestureRecognizer:headerTap];
 
     UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
     pan.cancelsTouchesInView = NO;
@@ -526,6 +532,13 @@ static void MVApplyVisualDefaults(void)
         [_visualPage addSubview:row];
     }
 
+    _hideRow = [[SvcToggleRow alloc] initWithTitle:@(OBF("Hide Button")) on:svc_hide_button];
+    _hideRow.onChange = ^(BOOL on) {
+        svc_hide_button = on;
+        [weakSelf setNeedsLayout];
+    };
+    [_settingsPage addSubview:_hideRow];
+
     _unloadButton = [[SvcActionButton alloc] initWithTitle:@(OBF("Unload"))];
     _unloadButton.onTap = ^{
         ServiceSetRunning(NO);
@@ -571,8 +584,20 @@ static void MVApplyVisualDefaults(void)
             row.frame = CGRectMake(rowX, y, rowW, h);
             y += h + MV(kMVRowGap);
         }
-        _unloadButton.frame = CGRectMake(rowX, MV(10.0), rowW, MV(42.0));
+        _hideRow.frame = CGRectMake(rowX, MV(10.0), rowW, MV(kMVRowH));
+        _unloadButton.frame = CGRectMake(rowX, MV(10.0) + MV(kMVRowH + kMVRowGap), rowW, MV(42.0));
     }
+
+    // Hide Button: свёрнутая панель полностью прозрачна (фоны clear,
+    // лейблы alpha 0), но сама панель hit-testable — тап по шапке
+    // по-прежнему разворачивает меню. В развёрнутом виде прозрачен
+    // только лейбл Menu в сайдбаре.
+    BOOL hiddenCollapsed = svc_hide_button && _collapsed;
+    self.backgroundColor = hiddenCollapsed ? [UIColor clearColor] : MVPanelBackground();
+    _header.backgroundColor = hiddenCollapsed ? [UIColor clearColor] : [UIColor colorWithWhite:1.0 alpha:0.04];
+    _brand.alpha = svc_hide_button ? 0.0 : 1.0;
+    _headerTitle.alpha = hiddenCollapsed ? 0.0 : 1.0;
+    _chevron.alpha = hiddenCollapsed ? 0.0 : 1.0;
 
     _headerTitle.frame = CGRectMake(MV(16.0), 0, _header.bounds.size.width - MV(64.0), headerH);
     _chevron.frame = CGRectMake(_header.bounds.size.width - MV(40.0), 0, MV(32.0), headerH);

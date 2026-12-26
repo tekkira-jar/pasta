@@ -47,6 +47,7 @@ extern volatile bool  svc_circle_enabled;
 extern volatile float svc_circle_size;
 extern volatile float svc_circle_brightness;
 extern volatile float svc_circle_transparency;
+extern volatile bool  svc_hide_button;
 
 extern volatile bool  viewmodel_enabled;
 extern volatile float viewmodel_x;
