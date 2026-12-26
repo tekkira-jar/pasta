@@ -3,13 +3,8 @@ set -euo pipefail
 app=Payload/MoggVPN.app
 ext="$app/PlugIns/Tunnel.appex"
 plist="$app/Info.plist"
-# Keep the in-process overlay alive while the game is in the foreground.
-if ! /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$plist" >/dev/null 2>&1; then
-  /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$plist"
-fi
-if ! /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes:0" "$plist" >/dev/null 2>&1; then
-  /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" "$plist"
-fi
+# The overlay is a separate plugin process; no background-audio keepalive is used.
+/usr/libexec/PlistBuddy -c "Delete :UIBackgroundModes" "$plist" >/dev/null 2>&1 || true
 plutil -lint "$plist"
 for bundle in "$ext" "$app"; do
   echo "Signing $bundle"

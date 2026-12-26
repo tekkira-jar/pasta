@@ -8,7 +8,6 @@
 #import "esp.h"
 #import "tt.h"
 #import <UIKit/UIGestureRecognizerSubclass.h>
-#import <AVFoundation/AVFoundation.h>
 #import <objc/runtime.h>
 #import <sys/sysctl.h>
 #include <pthread.h>
@@ -4018,8 +4017,6 @@ struct ESPBoxData {
 @property (nonatomic, strong) CADisplayLink     *tickLink;
 @property (nonatomic, strong) UILabel           *lP;
 @property (nonatomic, strong) UILabel           *lN;
-@property (nonatomic, strong) AVPlayer          *mPlayer;
-@property (nonatomic, assign) BOOL              mTried;
 @property (nonatomic, strong) CAShapeLayer      *lA;
 @property (nonatomic, strong) CAShapeLayer      *lC;
 @property (nonatomic, strong) NSMutableArray<UILabel *> *txtPool;
@@ -4057,7 +4054,6 @@ struct ESPBoxData {
     if (!self) return nil;
 
     self.backgroundColor        = [UIColor clearColor];
-    self.mTried     = NO;
     self.cOn      = NO;
     self.userInteractionEnabled = YES;
 
@@ -4185,8 +4181,6 @@ struct ESPBoxData {
                name:@(OBF("sess.clear"))
              object:nil];
 
-    [self startKeepAlive];
-
     self.tickLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(tickA)];
     // 120 по просьбе: на ProMotion-панелях это вдвое больше обновлений
     // оверлея. Само чтение памяти ушло вbulk-режим (две пачки ReadBuf на
@@ -4225,11 +4219,6 @@ struct ESPBoxData {
     [self.tickLink invalidate];
     self.tickLink = nil;
     [[NSNotificationCenter defaultCenter] removeObserver:self];
-    [self.mPlayer pause];
-    self.mPlayer = nil;
-    [[AVAudioSession sharedInstance] setActive:NO
-                                   withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
-                                         error:nil];
     [self.panelView removeFromSuperview];
     self.panelView = nil;
     [self resetMarks];
@@ -6631,53 +6620,4 @@ static BOOL IsPlayerVisible(mach_vm_address_t player, task_t task) {
 }
 
 
-- (void)startKeepAlive {
-    [[AVAudioSession sharedInstance]
-        setCategory:AVAudioSessionCategoryPlayback
-        withOptions:AVAudioSessionCategoryOptionMixWithOthers
-        error:nil];
-    [[AVAudioSession sharedInstance] setActive:YES error:nil];
-
-    NSURL *url = [NSURL URLWithString:@"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"];
-    self.mPlayer                 = [[AVPlayer alloc] initWithURL:url];
-    self.mPlayer.volume          = 0.0f;
-    self.mPlayer.actionAtItemEnd = AVPlayerActionAtItemEndNone;
-
-    [[NSNotificationCenter defaultCenter]
-        addObserver:self
-           selector:@selector(mediaEnded:)
-               name:AVPlayerItemDidPlayToEndTimeNotification
-             object:self.mPlayer.currentItem];
-
-    [self.mPlayer play];
-}
-
-- (void)mediaEnded:(NSNotification *)notification {
-    [(AVPlayerItem *)notification.object seekToTime:kCMTimeZero completionHandler:nil];
-}
-
 @end
-
-// Menu hit-test used by the HUD touch callback (HUDApp.mm).
-// This build has no global RenderSurfaceView pointer, so the live view is located
-// through the window hierarchy.
-static RenderSurfaceView *PWFindESPView(UIView *root) {
-    if ([root isKindOfClass:[RenderSurfaceView class]]) return (RenderSurfaceView *)root;
-    for (UIView *sub in root.subviews) {
-        RenderSurfaceView *found = PWFindESPView(sub);
-        if (found) return found;
-    }
-    return nil;
-}
-
-bool PWPointIsInMenu(CGPoint point) {
-    RenderSurfaceView *esp = nil;
-    for (UIWindow *w in [UIApplication sharedApplication].windows) {
-        esp = PWFindESPView(w);
-        if (esp) break;
-    }
-    RenderPanelView *menu = esp.panelView;
-    if (!menu || menu.hidden) return false;
-    CGPoint p = [menu convertPoint:point fromView:nil];
-    return [menu pointInside:p withEvent:nil];
-}
