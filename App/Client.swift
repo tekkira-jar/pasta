@@ -114,7 +114,7 @@ import NetworkExtension
         guard !trimmed.isEmpty, let index = feeds.firstIndex(where: { $0.id == feed.id }) else { return }
         var next = feeds
         next[index].title = String(trimmed.prefix(100))
-        do { try save(next) } catch { error = "Не удалось переименовать подписку: ошибка локального сохранения." }
+        do { try save(next) } catch { self.error = "Не удалось переименовать подписку: ошибка локального сохранения." }
     }
 
     /// Тестовая точка входа: запуск HUD-процесса из pasta (Cheat/) без

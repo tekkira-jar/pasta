@@ -9,20 +9,24 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("DNS") {
+                Section {
                     Picker("DNS-серверы", selection: $client.dnsChoice) {
                         Text("Cloudflare (1.1.1.1)").tag("cloudflare")
                         Text("Google (8.8.8.8)").tag("google")
                         Text("Quad9 (9.9.9.9)").tag("quad9")
                     }.pickerStyle(.navigationLink)
+                } header: {
+                    Text("DNS")
                 } footer: {
                     Text("Применяется со следующего подключения. Проверка TLS-сертификатов не отключается.")
                 }
-                Section("Маршрутизация") {
+                Section {
                     Picker("Трафик", selection: $client.routingChoice) {
                         Text("Весь трафик через VPN").tag("full")
                         Text("Без локальной сети").tag("bypassLAN")
                     }.pickerStyle(.navigationLink)
+                } header: {
+                    Text("Маршрутизация")
                 } footer: {
                     Text("«Без локальной сети» исключает приватные диапазоны 10/8, 172.16/12 и 192.168/16 из туннеля.")
                 }
@@ -79,7 +83,7 @@ struct DiagnosticsView: View {
                     LabeledContent("Время подключения", value: durationText())
                     LabeledContent("Замеров пинга", value: "\(latency.readings.values.filter { if case .value = $0 { return true }; return false }.count)")
                 }
-                Section("Последняя ошибка") {
+                Section {
                     if client.lastFailure.isEmpty {
                         Text("Ошибок отключения не зафиксировано.")
                             .foregroundStyle(.secondary)
@@ -96,6 +100,8 @@ struct DiagnosticsView: View {
                         if checkingFailure { ProgressView() }
                         Text("Запросить причину у iOS")
                     }.disabled(checkingFailure)
+                } header: {
+                    Text("Последняя ошибка")
                 } footer: {
                     Text("iOS сообщает только домен и код. Ключи, UUID и ссылки подписок в журнал не выводятся.")
                 }
