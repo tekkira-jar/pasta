@@ -23,6 +23,9 @@
 #import "UIEventDispatcher.h"
 #import "HUDMainApplication.h"
 #import "UIApplication+Private.h"
+#ifndef NOTIFY_DESTROY_HUD
+#define NOTIFY_DESTROY_HUD "dev.metaware.external.destroyHUD"
+#endif
 
 @implementation HUDMainApplication
 
