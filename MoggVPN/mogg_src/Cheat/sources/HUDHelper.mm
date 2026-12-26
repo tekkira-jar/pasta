@@ -59,7 +59,8 @@ BOOL BGIsRunning(void)
         return NO;
     }
 
-    char processPath[PROC_PIDPATHINFO_MAXSIZE] = {0};
+    // proc_pidpath() accepts a caller-provided buffer; 4 KiB is ample for iOS paths.
+    char processPath[4096] = {0};
     int pathLength = proc_pidpath(pid, processPath, sizeof(processPath));
     if (pathLength <= 0) {
         unlink(pidPath.fileSystemRepresentation);
