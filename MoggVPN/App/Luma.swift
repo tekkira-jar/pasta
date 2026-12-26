@@ -159,6 +159,17 @@ struct Home: View {
                     PingButton(latency: latency, link: client.selected)
                 }.font(.subheadline).foregroundStyle(.secondary)
             }
+            Button {
+                Task { await client.startHUDForTest() }
+            } label: {
+                Label(client.hudBusy ? "Запуск HUD…" : "Старт HUD (тест)", systemImage: "play.circle.fill")
+                    .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
+            }
+            .buttonStyle(.bordered).tint(accent)
+            .disabled(client.hudBusy)
+            if !client.hudStatus.isEmpty {
+                Text(client.hudStatus).font(.footnote.weight(.medium)).foregroundStyle(.green)
+            }
             if !client.lastFailure.isEmpty {
                 Text(client.lastFailure).font(.footnote.weight(.medium))
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)

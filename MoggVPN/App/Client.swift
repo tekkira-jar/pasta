@@ -9,6 +9,8 @@ import NetworkExtension
     @Published var status = NEVPNStatus.invalid
     @Published var error = ""
     @Published var lastFailure = ""
+    @Published var hudBusy = false
+    @Published var hudStatus = ""
     private var attempt = UUID()
     private var connecting = false
     @Published var refreshNotice = ""
@@ -240,6 +242,7 @@ import NetworkExtension
 
         if active {
             MoggHudStop()
+            hudStatus = ""
             await toggle()
             return
         }
@@ -265,7 +268,9 @@ import NetworkExtension
                 }
                 if hudStarted {
                     lastFailure = ""
+                    hudStatus = "HUD запущен."
                 } else {
+                    hudStatus = ""
                     lastFailure = "VPN подключён, но HUD не запустился."
                 }
                 return
@@ -282,6 +287,29 @@ import NetworkExtension
         sync()
         if active {
             lastFailure = "VPN подключён, но статус туннеля не подтвердился; HUD не запускался."
+        }
+    }
+
+    /// Test entry point: start the HUD process without touching VPN state.
+    func startHUDForTest() async {
+        guard !hudBusy else { return }
+        hudBusy = true
+        defer { hudBusy = false }
+
+        hudStatus = ""
+        lastFailure = ""
+        MoggHudStart()
+
+        var started = MoggHudActive()
+        for _ in 0..<30 where !started {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            started = MoggHudActive()
+        }
+
+        if started {
+            hudStatus = "HUD запущен."
+        } else {
+            lastFailure = "HUD не запустился."
         }
     }
 }
