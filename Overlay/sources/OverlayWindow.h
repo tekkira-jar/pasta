@@ -7,7 +7,7 @@
 // ================================================================================
 
 //
-//  HUDMainWindow.h
+//  OverlayWindow.h
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -17,7 +17,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface HUDMainWindow : UIWindow
+@interface OverlayWindow : UIWindow
 @end
 
 NS_ASSUME_NONNULL_END

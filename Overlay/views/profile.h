@@ -7,7 +7,7 @@
 
 #import <Foundation/Foundation.h>
 
-NSArray<NSString *> *cfg_get_list(void);
-void cfg_create(NSString *name);
-void cfg_load(NSString *name);
-void cfg_delete(NSString *name);
+NSArray<NSString *> *profile_get_list(void);
+void profile_create(NSString *name);
+void profile_load(NSString *name);
+void profile_delete(NSString *name);

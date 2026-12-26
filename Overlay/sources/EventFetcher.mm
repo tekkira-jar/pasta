@@ -4,7 +4,7 @@
 // ================================================================================
 
 //
-//  TSEventFetcher.mm
+//  EventFetcher.mm
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -13,7 +13,7 @@
 #import <dlfcn.h>
 #import <string.h>
 #import <CoreFoundation/CoreFoundation.h>
-#import "TSEventFetcher.h"
+#import "EventFetcher.h"
 #import "UIEvent+Private.h"
 #import "UITouch-KIFAdditions.h"
 #import "UIApplication+Private.h"
@@ -26,7 +26,7 @@ static CFRunLoopSourceRef _source = NULL;
 static UITouch *toRemove = nil;
 static UITouch *toStationarify = nil;
 
-static void __TSEventFetcherCallback(void *info)
+static void __EventFetcherCallback(void *info)
 {
   static UIApplication *app = [UIApplication sharedApplication];
   UIEvent *event = [app _touchesEvent];
@@ -55,7 +55,7 @@ static void __TSEventFetcherCallback(void *info)
   [app sendEvent:event];
 }
 
-@implementation TSEventFetcher
+@implementation EventFetcher
 
 + (void)load
 {
@@ -71,7 +71,7 @@ static void __TSEventFetcherCallback(void *info)
 
   CFRunLoopSourceContext context;
   memset(&context, 0, sizeof(CFRunLoopSourceContext));
-  context.perform = __TSEventFetcherCallback;
+  context.perform = __EventFetcherCallback;
   
   // content of context is copied
   _source = CFRunLoopSourceCreate(kCFAllocatorDefault, -2, &context);
@@ -125,7 +125,7 @@ static void __TSEventFetcherCallback(void *info)
   }
   else
   {
-    // Первый Moved сразу применяем: раньше он выбрасывался, и пан-жест в HUD
+    // Первый Moved сразу применяем: раньше он выбрасывался, и пан-жест в Overlay
     // не получал движения в начале протяжки — меню не таскалось.
     [touch setLocationInWindow:coordinate];
   }

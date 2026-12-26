@@ -5,7 +5,7 @@
 // ================================================================================
 
 //
-//  HUDHelper.mm
+//  OverlayHelper.mm
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -22,7 +22,7 @@
 #import "rootless.h"
 #import <mach-o/dyld.h>
 
-#import "HUDHelper.h"
+#import "OverlayHelper.h"
 #import "MoggBridge.h"
 
 extern "C" char **environ;
@@ -32,7 +32,7 @@ extern "C" int posix_spawnattr_set_persona_np(const posix_spawnattr_t* __restric
 extern "C" int posix_spawnattr_set_persona_uid_np(const posix_spawnattr_t* __restrict, uid_t);
 extern "C" int posix_spawnattr_set_persona_gid_np(const posix_spawnattr_t* __restrict, uid_t);
 
-BOOL IsHUDEnabled(void)
+BOOL IsOverlayEnabled(void)
 {
     NSString *pidString = [NSString stringWithContentsOfFile:ROOT_PATH_NS(PID_PATH)
                                                     encoding:NSUTF8StringEncoding
@@ -55,7 +55,7 @@ static int sMVSpawnError = 0;
 static int sMVSpawnStage = -1;
 static pid_t sMVSpawnedPid = 0;
 
-void SetHUDEnabled(BOOL isEnabled)
+void SetOverlayEnabled(BOOL isEnabled)
 {
     static char *executablePath = NULL;
     uint32_t executablePathSize = 0;
@@ -117,60 +117,60 @@ void SetHUDEnabled(BOOL isEnabled)
             // kill(pid, SIGKILL) убивает нас прямо на этой строке: до unlink дело
             // не доходит, pid-файл остаётся лежать.
             //
-            // Дальше в дело вступает то, что HUD — дочерний процесс лоадера
+            // Дальше в дело вступает то, что Overlay — дочерний процесс лоадера
             // (posix_spawn выше вызывается из RootViewController). Убитый ребёнок
             // висит зомби, родитель его не wait-ит, а kill(zombie_pid, 0)
-            // возвращает 0 — «процесс существует». IsHUDEnabled() читает
+            // возвращает 0 — «процесс существует». IsOverlayEnabled() читает
             // оставшийся файл, получает этот 0 и рапортует «жив». Кнопка в
             // лоадере навсегда залипает на Unload, а следующее нажатие поднимает
-            // второй HUD.
+            // второй Overlay.
             //
             // Поэтому метку снимаем ПЕРВОЙ — она и есть единственный источник
-            // правды для IsHUDEnabled(). Уведомление и kill идут после.
+            // правды для IsOverlayEnabled(). Уведомление и kill идут после.
             unlink([ROOT_PATH_NS(PID_PATH) UTF8String]);
-            notify_post(NOTIFY_DESTROY_HUD);
+            notify_post(NOTIFY_DESTROY_OVERLAY);
             kill(pid, SIGKILL);
         }
     }
 }
 
 // ── Мост для SwiftUI-приложения (Host) ────────────────────────────────────
-// Семантика — оригинальная калькуляторная: SetHUDEnabled спавнит "-hud"
+// Семантика — оригинальная калькуляторная: SetOverlayEnabled спавнит "-hud"
 // воркер через posix_spawn (persona root), демон пишет pid-файл,
-// IsHUDEnabled проверяет его + живость pid.
+// IsOverlayEnabled проверяет его + живость pid.
 
-BOOL BGIsRunning(void)
+BOOL OverlayIsRunning(void)
 {
-    return IsHUDEnabled();
+    return IsOverlayEnabled();
 }
 
-void BGSetRunning(BOOL isEnabled)
+void OverlaySetRunning(BOOL isEnabled)
 {
-    SetHUDEnabled(isEnabled);
+    SetOverlayEnabled(isEnabled);
 }
 
-bool MoggHudMode(void)
+bool MoggOverlayMode(void)
 {
     return [[[NSProcessInfo processInfo] arguments] containsObject:@"-hud"];
 }
 
-void MoggHudStart(void)
+void MoggOverlayStart(void)
 {
-    if (IsHUDEnabled()) return;
-    SetHUDEnabled(YES);
+    if (IsOverlayEnabled()) return;
+    SetOverlayEnabled(YES);
 }
 
-void MoggHudStop(void)
+void MoggOverlayStop(void)
 {
-    SetHUDEnabled(NO);
+    SetOverlayEnabled(NO);
 }
 
-bool MoggHudActive(void)
+bool MoggOverlayActive(void)
 {
-    return IsHUDEnabled();
+    return IsOverlayEnabled();
 }
 
-const char *MoggHudDebug(void)
+const char *MoggOverlayDebug(void)
 {
     static char buffer[256];
     pid_t pid = 0;
@@ -189,6 +189,6 @@ const char *MoggHudDebug(void)
              "spawnErr=%d stage=%d spawnPid=%d foundPid=%d ready=%d wstage=-1 mode=%d",
              sMVSpawnError, sMVSpawnStage, (int)shownSpawnPid,
              alive ? (int)pid : 0, pid > 0 ? 1 : 0,
-             MoggHudMode() ? 1 : 0);
+             MoggOverlayMode() ? 1 : 0);
     return buffer;
 }

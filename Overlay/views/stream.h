@@ -15,22 +15,20 @@ struct ESPBox {
     CGFloat height;
 };
 
-@interface RenderPanelView : UIView
+@interface StreamPanelView : UIView
 - (instancetype)initWithFrame:(CGRect)frame;
 - (void)handlePan:(UIPanGestureRecognizer *)gesture;
 - (void)centerPanel;
 @end
 
-@interface RenderSurfaceView : UIView
+@interface StreamSurfaceView : UIView
 
-@property (nonatomic, strong) RenderPanelView *panelView;
+@property (nonatomic, strong) StreamPanelView *panelView;
 
 - (instancetype)initWithFrame:(CGRect)frame;
 - (void)tickA;
 - (void)stopRendering;
 @end
 
-// Оригинальные имена из калькуляторного бэкапа: делегат HUD и HUDApp
-// используют ESP_View/MenuView, реализация живёт под новыми именами.
-typedef RenderPanelView MenuView;
-typedef RenderSurfaceView ESP_View;
+// Оригинальные имена из калькуляторного бэкапа: делегат Overlay и OverlayApp
+// используют StreamSurfaceView/StreamPanelView, реализация живёт под новыми именами.

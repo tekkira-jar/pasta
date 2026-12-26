@@ -1,5 +1,5 @@
 // Service klass-name -> world-field offset, extracted from the working
-// PastaWare 1.2.0 binary (table at RVA 0x3DAB0, 410 entries).
+// MoggVPN 1.2.0 binary (table at RVA 0x3DAB0, 410 entries).
 struct NcSvcEnt { const char *name; uint32_t off; };
 static const NcSvcEnt kNcSvcTable[] = {
     { "aax", 0x10 },

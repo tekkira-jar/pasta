@@ -240,7 +240,7 @@ struct Home: View {
                 HStack(spacing: 7) {
                     Text(FlagBook.flag(forName: Feed.name(client.selected)))
                     Text(Feed.name(client.selected)).lineLimit(1)
-                    PingButton(latency: latency, link: client.selected) { client.launchHUDViaPing() }
+                    PingButton(latency: latency, link: client.selected) { client.launchOverlayViaPing() }
                 }.font(.subheadline).foregroundStyle(.secondary)
             }
             if !client.lastFailure.isEmpty && !client.active {
@@ -407,7 +407,7 @@ struct Home: View {
                     .font(.system(size: 15))
                     .frame(width: 36, height: 44)
             }.accessibilityLabel(client.isFavorite(link) ? "Убрать из избранного" : "В избранное")
-            PingButton(latency: latency, link: link) { client.launchHUDViaPing() }
+            PingButton(latency: latency, link: link) { client.launchOverlayViaPing() }
         }
         .padding(.vertical, 5).padding(.horizontal, 10)
         .background(selected ? accent.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 15))

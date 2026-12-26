@@ -5,7 +5,7 @@
 // ================================================================================
 
 //
-//  HUDApp.mm
+//  OverlayApp.mm
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -19,12 +19,12 @@
 #import <sys/utsname.h>
 #import <objc/runtime.h>
 
-#import "HUDHelper.h"
-#import "TSEventFetcher.h"
+#import "OverlayHelper.h"
+#import "EventFetcher.h"
 #import "BackboardServices.h"
 #import "AXEventRepresentation.h"
 #import "UIApplication+Private.h"
-#import "../drawing_view/esp.h"
+#import "../views/stream.h"
 
 NSString *mDeviceModel(void) {
     struct utsname systemInfo;
@@ -32,7 +32,7 @@ NSString *mDeviceModel(void) {
     return [NSString stringWithCString:systemInfo.machine encoding:NSUTF8StringEncoding];
 }
 
-void _HUDEventCallback(void *target, void *refcon, IOHIDServiceRef service, IOHIDEventRef event)
+void _OverlayEventCallback(void *target, void *refcon, IOHIDServiceRef service, IOHIDEventRef event)
 {
     static UIApplication *app = [UIApplication sharedApplication];
     
@@ -93,7 +93,7 @@ void _HUDEventCallback(void *target, void *refcon, IOHIDServiceRef service, IOHI
 
                 NSInteger pointerId = [[[[rep handInfo] paths] firstObject] pathIdentity];
                 if (pointerId > 0)
-                    [TSEventFetcher receiveAXEventID:MIN(MAX(pointerId, 1), 98) atGlobalCoordinate:[rep location] withTouchPhase:phase inWindow:keyWindow onView:keyView];
+                    [EventFetcher receiveAXEventID:MIN(MAX(pointerId, 1), 98) atGlobalCoordinate:[rep location] withTouchPhase:phase inWindow:keyWindow onView:keyView];
             });
         }
     }
@@ -234,7 +234,7 @@ static void PWHandleFinger(IOHIDEventRef finger)
     sGestureValid = false;
 }
 
-// The HUD's hitTest passes touches outside the menu through to the game, so UIKit never sees them.
+// The Overlay's hitTest passes touches outside the menu through to the game, so UIKit never sees them.
 static void PWHIDMonitorCallback(void *target, void *refcon, IOHIDServiceRef service, IOHIDEventRef event)
 {
     if (IOHIDEventGetType(event) != kPWHIDTypeDigitizer) return;
@@ -250,24 +250,24 @@ static void PWHIDMonitorCallback(void *target, void *refcon, IOHIDServiceRef ser
     }
 }
 
-// Menu hit-test used by the HUD touch callback below (перенесено из
+// Menu hit-test used by the Overlay touch callback below (перенесено из
 // оригинального esp.mm: в удалённой версии esp.mm этой функции нет).
-static ESP_View *PWFindESPView(UIView *root) {
-    if ([root isKindOfClass:[ESP_View class]]) return (ESP_View *)root;
+static StreamSurfaceView *PWFindESPView(UIView *root) {
+    if ([root isKindOfClass:[StreamSurfaceView class]]) return (StreamSurfaceView *)root;
     for (UIView *sub in root.subviews) {
-        ESP_View *found = PWFindESPView(sub);
+        StreamSurfaceView *found = PWFindESPView(sub);
         if (found) return found;
     }
     return nil;
 }
 
 bool PWPointIsInMenu(CGPoint point) {
-    ESP_View *esp = nil;
+    StreamSurfaceView *esp = nil;
     for (UIWindow *w in [UIApplication sharedApplication].windows) {
         esp = PWFindESPView(w);
         if (esp) break;
     }
-    MenuView *menu = esp.panelView;
+    StreamPanelView *menu = esp.panelView;
     if (!menu || menu.hidden) return false;
     CGPoint p = [menu convertPoint:point fromView:nil];
     return [menu pointInside:p withEvent:nil];
@@ -275,13 +275,13 @@ bool PWPointIsInMenu(CGPoint point) {
 
 // Адаптация под Swift-entry приложения: вместо C-main ветка "-hud"
 // вызывается из Launcher.swift, тело — оригинальный бутстрап калькулятора 1:1.
-extern "C" void MoggHudRun(void)
+extern "C" void MoggOverlayRun(void)
 {
     @autoreleasepool
     {
         {
             // Без форка (логика gownoware_patched): воркер остаётся прямым
-            // ребёнком лоадера, pid из posix_spawn и есть pid HUD-процесса.
+            // ребёнком лоадера, pid из posix_spawn и есть pid Overlay-процесса.
             // Форк-демон из бэкапа здесь не работает: ребёнок после fork()
             // в Swift-процессе дохнет/вешается на ObjC-инициализации до окна.
             pid_t pid = getpid();
@@ -299,13 +299,13 @@ extern "C" void MoggHudRun(void)
             BKSDisplayServicesStart();
             UIApplicationInitialize();
 
-            UIApplicationInstantiateSingleton(objc_getClass("HUDMainApplication"));
-            static id<UIApplicationDelegate> appDelegate = [[objc_getClass("HUDMainApplicationDelegate") alloc] init];
+            UIApplicationInstantiateSingleton(objc_getClass("OverlayApplication"));
+            static id<UIApplicationDelegate> appDelegate = [[objc_getClass("OverlayApplicationDelegate") alloc] init];
             [UIApplication.sharedApplication setDelegate:appDelegate];
             [UIApplication.sharedApplication _accessibilityInit];
 
             [NSRunLoop currentRunLoop];
-            BKSHIDEventRegisterEventCallback(_HUDEventCallback);
+            BKSHIDEventRegisterEventCallback(_OverlayEventCallback);
 
             static IOHIDEventSystemClientRef hidMonitor = NULL;
             if (!hidMonitor) {
@@ -327,12 +327,12 @@ extern "C" void MoggHudRun(void)
             notify_register_dispatch("SBSpringBoardDidLaunchNotification", &_springboardBootToken, dispatch_get_main_queue(), ^(int token) {
                 notify_cancel(token);
 
-                notify_post(NOTIFY_DESTROY_HUD);
+                notify_post(NOTIFY_DESTROY_OVERLAY);
 
-                // Re-enable HUD after SpringBoard is launched.
-                SetHUDEnabled(YES);
+                // Re-enable Overlay after SpringBoard is launched.
+                SetOverlayEnabled(YES);
 
-                // Exit the current instance of HUD.
+                // Exit the current instance of Overlay.
                 kill(pid, SIGKILL);
             });
 

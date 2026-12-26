@@ -32,12 +32,12 @@ targets:
         STRIP_STYLE: all
         GCC_SYMBOLS_PRIVATE_EXTERN: YES
         HEADER_SEARCH_PATHS:
-          - "$(SRCROOT)/Cheat/headers"
-          - "$(SRCROOT)/Cheat/helpers"
-          - "$(SRCROOT)/Cheat/unity_api"
-          - "$(SRCROOT)/Cheat/drawing_view"
-          - "$(SRCROOT)/Cheat/sources"
-          - "$(SRCROOT)/Cheat/sources/KIF"
+          - "$(SRCROOT)/Overlay/headers"
+          - "$(SRCROOT)/Overlay/helpers"
+          - "$(SRCROOT)/Overlay/unity_api"
+          - "$(SRCROOT)/Overlay/views"
+          - "$(SRCROOT)/Overlay/sources"
+          - "$(SRCROOT)/Overlay/sources/KIF"
         OTHER_LDFLAGS:
           - "$(inherited)"
           - "-Wl,-undefined,dynamic_lookup"
@@ -51,13 +51,13 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         # БЕЗ scene-манифеста: приложение запускается через UIApplicationMain +
-        # MVAppDelegate (легаси-lifecycle, как HUD-воркер). Сгенерированный
+        # MVAppDelegate (легаси-lifecycle, как Overlay-воркер). Сгенерированный
         # пустой UIApplicationSceneManifest не создаёт сцену с нашим окном —
         # на устройстве это чёрный экран.
     dependencies:
       - target: Tunnel
         embed: true
-      # Зависимости из pasta (Makefile PastaWare) + VPN (NetworkExtension/Network)
+      # Зависимости из pasta (Makefile MoggVPN) + VPN (NetworkExtension/Network)
       - sdk: UIKit.framework
       - sdk: Foundation.framework
       - sdk: QuartzCore.framework

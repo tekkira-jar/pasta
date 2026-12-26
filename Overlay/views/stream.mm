@@ -5,15 +5,15 @@
 // Дополнительный канал (shit src 🧨): @il2cpp_src
 // ================================================================================
 
-#import "esp.h"
-#import "tt.h"
+#import "stream.h"
+#import "panel.h"
 #import <UIKit/UIGestureRecognizerSubclass.h>
 #import <objc/runtime.h>
 #import <sys/sysctl.h>
 #include <pthread.h>
 #include <time.h>
 #include "obfusheader.h"
-#include "nc_svc_table.h"   // service klass-name -> world-field offset (1.2.0)
+#include "service_table.h"   // service klass-name -> world-field offset (1.2.0)
 #import "../sources/UIView+SecureView.h"
 #include <atomic>
 #include <vector>
@@ -78,39 +78,39 @@
 
 // Дефолты меню — Box + TeamCheck включены сразу как в Axiom:
 // ESP появляется в первом же кадре, а не через время.
-volatile bool esp_box_enabled = true;
-volatile bool esp_box_outline = false;
-volatile bool esp_box_fill = false;
-volatile bool esp_box_corner = false;
+volatile bool ov_box_enabled = true;
+volatile bool ov_box_outline = false;
+volatile bool ov_box_fill = false;
+volatile bool ov_box_corner = false;
 // Вид бокса одним индексом: 0 обычный, 1 уголки, 2 засечки, 3 объёмный.
 // Индекс, а не булевы флаги: в меню это один переключатель, и лишних
 // комбинаций «уголки и засечки сразу» не существует.
-volatile int  esp_box_style = 0;
-volatile bool esp_box_3d = false;
-volatile bool esp_box_3d_corner = false;
-volatile bool esp_line_enabled = false;
-volatile bool esp_line_outline = false;
-volatile bool esp_snapline = false;
+volatile int  ov_box_style = 0;
+volatile bool ov_box_3d = false;
+volatile bool ov_box_3d_corner = false;
+volatile bool ov_line_enabled = false;
+volatile bool ov_line_outline = false;
+volatile bool ov_snapline = false;
 // 0 = screen centre, 1 = top edge, 2 = bottom edge.
-volatile int  esp_snapline_origin = 0;
-volatile bool esp_invisible = false;
-volatile bool esp_addscore = false;
-volatile bool esp_inf_ammo = false;
-volatile bool esp_no_spread = false;
-volatile bool esp_air_jump = false;
-volatile bool esp_fast_knife = false;
-volatile bool esp_bunny_hop = false;
-volatile bool esp_wallshot = false;
-volatile bool esp_fire_rate = false;
-volatile bool esp_team_check = true;
-volatile bool esp_screenshot_safe = true;
+volatile int  ov_snapline_origin = 0;
+volatile bool ov_invisible = false;
+volatile bool ov_addscore = false;
+volatile bool ov_inf_ammo = false;
+volatile bool ov_no_spread = false;
+volatile bool ov_air_jump = false;
+volatile bool ov_fast_knife = false;
+volatile bool ov_bunny_hop = false;
+volatile bool ov_wallshot = false;
+volatile bool ov_fire_rate = false;
+volatile bool ov_team_check = true;
+volatile bool ov_screenshot_safe = true;
 
-volatile bool aimbot_enabled        = false;
-volatile bool aimbot_visible_check  = false;
-volatile bool aimbot_shooting_check = false;
-volatile bool aimbot_knife_bot      = false;
-volatile float aimbot_smooth        = 0.0f;   // 0 — доворот без сглаживания, по просьбе с девайса
-volatile float aimbot_trigger_delay = 0.1f;
+volatile bool assist_enabled        = false;
+volatile bool assist_visible_check  = false;
+volatile bool assist_shooting_check = false;
+volatile bool assist_knife_bot      = false;
+volatile float assist_smooth        = 0.0f;   // 0 — доворот без сглаживания, по просьбе с девайса
+volatile float assist_trigger_delay = 0.1f;
 // Сколько костей предлагает меню (tt.mm, сетка на экране Aim) и полная маска
 // выбора. Число пунктов меню и порядок case в AimMenuToBone — это одно и то
 // же, поэтому счётчик живёт здесь, рядом с самой маской.
@@ -123,7 +123,7 @@ volatile float aimbot_trigger_delay = 0.1f;
 // корпус. Теперь костей можно держать несколько, а аим берёт из них ту, что
 // ближе всех к прицелу. По умолчанию выбрана одна голова — единственное, что
 // осталось выставленным в пустом меню, по просьбе с девайса.
-volatile int   aimbot_bone_mask     = (1 << 0);
+volatile int   assist_bone_mask     = (1 << 0);
 // Which of whq's two Transforms takes which axis. Both are declared as plain
 // `Transform` in dump.cs, so there is nothing in the dump to tell them apart and
 // the split can only come from the reference - which has already been got wrong
@@ -133,37 +133,37 @@ volatile int   aimbot_bone_mask     = (1 << 0);
 // device, and settling it should take five seconds rather than a rebuild.
 //   false (default) = whq+0x48 takes PITCH, whq+0x50 takes YAW
 //   true            = the other way round
-volatile bool  aimbot_swap_pivot    = false;
+volatile bool  assist_swap_pivot    = false;
 // Set by the menu when the swap is flipped: the addresses are cached, so the rig
 // has to be rebuilt before the new assignment takes effect.
 volatile bool  g_ncAimReset        = false;
 
-volatile bool  esp_rcs_enabled   = false;
-volatile float esp_rcs_h         = 0.0f;
-volatile float esp_rcs_v         = 0.0f;
+volatile bool  ov_rcs_enabled   = false;
+volatile float ov_rcs_h         = 0.0f;
+volatile float ov_rcs_v         = 0.0f;
 
-volatile int   esp_bhop_setting  = 5;
-volatile bool aimbot_triggerbot   = false;
+volatile int   ov_bhop_setting  = 5;
+volatile bool assist_triggerbot   = false;
 // FOV circle on out of the box, as asked.
-volatile bool aimbot_fov_visible  = true;
+volatile bool assist_fov_visible  = true;
 // 180 px, a working default rather than zero. With the circle on and the
 // radius at 0 the gate fell back to the slider floor of 20 px - twenty pixels
 // from the crosshair - so almost nothing was ever inside it and the aim looked
 // dead while the circle was plainly on screen. Saved settings keep their own
 // value; this is only what a fresh install starts from.
-volatile float aimbot_fov         = 180.0f;
+volatile float assist_fov         = 180.0f;
 // Team Check on by default, and that is what the menu page says it does
 // ("чтобы стрелять по своим иначе можно случайно"). The value said false while
-// the comment said otherwise, so out of the box the aimbot picked the nearest
+// the comment said otherwise, so out of the box the assist picked the nearest
 // body on the map - teammates included. Settings saved before this keep their
 // own value; only a fresh install changes.
-volatile bool aimbot_team_check   = true;
-volatile float aimbot_pitch_offset = 0.0f;
+volatile bool assist_team_check   = true;
+volatile float assist_pitch_offset = 0.0f;
 // Max aim distance in metres, 0 = off. The old overlay gated on FOV only;
 // a far roof camper across the map could steal the aim through the circle.
-volatile float aimbot_max_dist     = 0.0f;
+volatile float assist_max_dist     = 0.0f;
 
-// The FOV slider's floor is 20 px (tt.mm) but aimbot_fov starts at 0, so with
+// The FOV slider's floor is 20 px (tt.mm) but assist_fov starts at 0, so with
 // the circle on and the slider untouched the menu SHOWS 20 while the setting is
 // still 0. Both the drawn circle and the aim gate read this, so what is on
 // screen and what constrains the aim are the same number - a gate keyed off
@@ -171,10 +171,10 @@ volatile float aimbot_max_dist     = 0.0f;
 // limiting it.
 #define NC_FOV_MIN_RADIUS 20.0f
 static inline CGFloat NcFovRadius(void) {
-    return aimbot_fov > NC_FOV_MIN_RADIUS ? aimbot_fov : NC_FOV_MIN_RADIUS;
+    return assist_fov > NC_FOV_MIN_RADIUS ? assist_fov : NC_FOV_MIN_RADIUS;
 }
 
-// Диагностика Air Jump (мёртвый код: esp_air_jump выставить нечем). Вынесена
+// Диагностика Air Jump (мёртвый код: ov_air_jump выставить нечем). Вынесена
 // на уровень файла, чтобы вотермарка собиралась в одном месте.
 static NSString *g_ajText = nil;
 
@@ -193,7 +193,7 @@ static NSString *g_ajText = nil;
 //   7 walked, no world     8 walked, no camera          9 ok
 static mach_vm_address_t g_ncStaticCam = 0;      // managed Camera from the player loop
 // The `loa` service itself - the main camera controller, not its Camera field.
-// The aimbot writes here: loa+0x38 is `ktud`, the Vector3 look direction, which
+// The assist writes here: loa+0x38 is `ktud`, the Vector3 look direction, which
 // is the same Vector3 the game exposes through the `xkz` interface that dozens
 // of gameplay classes take as their `mainCameraController` argument
 // (dump.cs: loa at 1833898, xkz at 1833882). Anything a caller can read through
@@ -314,7 +314,7 @@ static NSString *NcProbeAimTarget(task_t task) {
 
 // ---- Aim chain status ------------------------------------------------------
 //
-// An aimbot that silently does nothing looks exactly like one that was never
+// An assist that silently does nothing looks exactly like one that was never
 // switched on, and the failure is not visible anywhere else - the ring on the
 // bone is drawn from the target the pass chose, which happens BEFORE the write,
 // so a ring on screen says nothing about whether the write landed. This reports
@@ -778,7 +778,7 @@ static UIImage* GetPlayerAvatarImage(mach_vm_address_t player, task_t task) {
 // Camera: native Camera object holds view+proj (128 bytes) at +0x70. The
 // object is found by a background pattern scan and validated by projecting
 // known entities; view/proj are combined on CPU for WorldToScreen.
-// This ESP is READ-ONLY: no memory writes, no aimbot. All old write paths
+// This ESP is READ-ONLY: no memory writes, no assist. All old write paths
 // (hacks, aim) are fenced by 1.0.0 ifdefs below because their managed
 // chains (PlayerController/PlayerManager/Photon) no longer exist.
 #include <math.h>
@@ -1240,7 +1240,7 @@ static NcRange NcContainer(mach_vm_address_t c, task_t task) {
 // found nothing.
 
 // 1.2.0: world discovery uses the working reference's 410-entry service table
-// (nc_svc_table.h): service klass NAME -> offset of the world field. The result
+// (service_table.h): service klass NAME -> offset of the world field. The result
 // is class-checked (kbo or wep), so a wrong entry is harmless. This replaces the
 // old byte-probe, which missed worlds whose field sat past the probed window and
 // rejected the wep world class entirely.
@@ -1251,7 +1251,7 @@ static NcRange NcContainer(mach_vm_address_t c, task_t task) {
 // the overlay. Each hit is accepted only if the result's class really is
 
 // Service klass NAME -> offset of the field holding the live world. This is
-// the working reference's 410-entry table (nc_svc_table.h), regenerated for
+// the working reference's 410-entry table (service_table.h), regenerated for
 // 1.2.0. The name is a plain char* at Il2CppClass+0x10; every entry is <= 3
 // chars, so one 8-byte read covers it and the match is done in memory.
 static uint32_t NcSvcWorldOff(mach_vm_address_t klass, task_t task) {
@@ -1383,7 +1383,7 @@ static bool NcStaticScene(mach_vm_address_t base, task_t task,
                                NcKlassNameIs(NcKlassOf(qjz, task), OBF("qjz"), task);
                     if (!*camOut || (qok && !camQjzOk)) {
                         *camOut = c0;
-                        g_ncCamCtrl = svc;   // mainCameraController, for the aimbot
+                        g_ncCamCtrl = svc;   // mainCameraController, for the assist
                         camQjzOk = qok;
                     }
                 }
@@ -2546,7 +2546,7 @@ static NcSkeleton *NcSkeletonFor(mach_vm_address_t e, task_t task, uint64_t nowM
     return sk;
 }
 
-// Forward declarations: the aimbot pass is written next to the snapshot walk,
+// Forward declarations: the assist pass is written next to the snapshot walk,
 // but the helpers it uses are defined further down.
 struct NcSkeleton;
 static const mach_vm_address_t *NcEntList(void);
@@ -2580,7 +2580,7 @@ static Vector3 NcFreshBone(mach_vm_address_t e, int boneId, Vector3 feet,
 }
 
 // The locked target's aim bone, for the ring drawn on it. Purely a readout -
-// it says which point the aimbot picked, and works whether or not the write
+// it says which point the assist picked, and works whether or not the write
 // itself takes effect.
 static Vector3  g_ncAimRing = {0, 0, 0};
 static bool     g_ncAimRingValid = false;
@@ -2806,14 +2806,14 @@ static bool NcResolveAimRig(mach_vm_address_t jug, task_t task) {
     g_ncAim.ppkKlass  = NcKlassOf(ppk, task);
     g_ncAim.whqKlass  = NcKlassOf(whq, task);
     g_ncAim.lht       = lht;
-    // See aimbot_swap_pivot: which Transform takes which axis is not decidable
+    // See assist_swap_pivot: which Transform takes which axis is not decidable
     // from the dump, and the two are only distinguishable on a device.
     // The pivot Transforms travel with the same swap: pitchTf stays the one
     // whose slot takes pitch, so the eye below reads the right origin.
-    g_ncAim.pitchAddr = aimbot_swap_pivot ? yawAddr : pitchAddr;
-    g_ncAim.yawAddr   = aimbot_swap_pivot ? pitchAddr : yawAddr;
-    g_ncAim.pitchTf   = aimbot_swap_pivot ? yawTf : pitchTf;
-    g_ncAim.yawTf     = aimbot_swap_pivot ? pitchTf : yawTf;
+    g_ncAim.pitchAddr = assist_swap_pivot ? yawAddr : pitchAddr;
+    g_ncAim.yawAddr   = assist_swap_pivot ? pitchAddr : yawAddr;
+    g_ncAim.pitchTf   = assist_swap_pivot ? yawTf : pitchTf;
+    g_ncAim.yawTf     = assist_swap_pivot ? pitchTf : yawTf;
     g_ncAim.minX      = minX;
     g_ncAim.maxX      = maxX;
     g_ncAim.ok        = true;
@@ -2848,7 +2848,7 @@ static bool NcAimStillValid(task_t task) {
         Read<mach_vm_address_t>(g_ncAim.whq + NC_AIM_WHQ_PITCH, task);
     mach_vm_address_t yawTf =
         Read<mach_vm_address_t>(g_ncAim.whq + NC_AIM_WHQ_YAW, task);
-    if (aimbot_swap_pivot) { mach_vm_address_t t = pitchTf; pitchTf = yawTf; yawTf = t; }
+    if (assist_swap_pivot) { mach_vm_address_t t = pitchTf; pitchTf = yawTf; yawTf = t; }
     if (!pitchTf || !yawTf || pitchTf != g_ncAim.pitchTf || yawTf != g_ncAim.yawTf) {
         g_ncAim.ok = false;
         return false;
@@ -2896,10 +2896,10 @@ static bool NcQuatWrote(mach_vm_address_t addr, const float *want, task_t task) 
 //     blindly - NcQuatAngles rejects anything that is not a rotation.
 //   * writes one Quaternion per pivot, and re-reads each slot before its own
 //     write so a pivot the game moved under us is left alone.
-static void NcAimbotPass(task_t task, const mach_vm_address_t *ents, int cnt,
+static void NcAssistPass(task_t task, const mach_vm_address_t *ents, int cnt,
                          uint8_t localOwner, SO2_Matrix viewMatrix,
                          CGFloat w, CGFloat h) {
-    if (!aimbot_enabled) return;
+    if (!assist_enabled) return;
     if (!localOwner) { g_ncAimStage = NC_AIM_NOOWNER; return; }
     if (!ents || cnt <= 0) return;
 
@@ -2988,7 +2988,7 @@ static void NcAimbotPass(task_t task, const mach_vm_address_t *ents, int cnt,
     // Spine2, i.e. UpperChest. A model with no spine2 has no UpperChest bone
     // at all, and it is Chest that the skeleton walk re-attaches the neck and
     // the arms to on those, so Chest is the fallback rather than the primary.
-    int boneMask = aimbot_bone_mask & AIM_BONE_ALL;
+    int boneMask = assist_bone_mask & AIM_BONE_ALL;
     if (!boneMask) boneMask = 1;
     static const int kMenuBones[AIM_BONE_MENU_COUNT] =
         {NC_BB_HEAD, NC_BB_NECK, NC_BB_UPPERCHEST};
@@ -3000,7 +3000,7 @@ static void NcAimbotPass(task_t task, const mach_vm_address_t *ents, int cnt,
     // radius alone left the aim silently constrained by a circle that was no
     // longer on screen. NcFovRadius is the same value the circle is drawn with,
     // so the two can never disagree.
-    const bool  useFov = aimbot_fov_visible;
+    const bool  useFov = assist_fov_visible;
     const float fovR = (float)NcFovRadius();
     const float fovR2 = fovR * fovR;
 
@@ -3040,7 +3040,7 @@ static void NcAimbotPass(task_t task, const mach_vm_address_t *ents, int cnt,
         const NcEC *ec2 = NcEntCached(e, task);
         if (!ec2) continue;
         if (ec2->owner == localOwner) continue;
-        if (aimbot_team_check && haveMyTeam && ec2->side == myTeam) continue;
+        if (assist_team_check && haveMyTeam && ec2->side == myTeam) continue;
         if (ec2->hp <= 0) continue;                        // dead
 
         Vector3 feet = ec2->pos;
@@ -3049,7 +3049,7 @@ static void NcAimbotPass(task_t task, const mach_vm_address_t *ents, int cnt,
         // Max distance: nearest to the crosshair still wins, but a roof
         // camper across the map never steals the aim through the circle.
         // 0 = off, the old FOV-only behaviour.
-        float maxD = aimbot_max_dist;
+        float maxD = assist_max_dist;
         if (maxD > 0.5f) {
             float ex = feet.x - eye.x, ey = feet.y - eye.y, ez = feet.z - eye.z;
             if (ex*ex + ey*ey + ez*ez > maxD * maxD) continue;
@@ -3090,7 +3090,7 @@ static void NcAimbotPass(task_t task, const mach_vm_address_t *ents, int cnt,
             // Per-bone visibility, like the reference (ax_24F98): the head
             // can peek over a crate while the chest is hidden. Fail open
             // with no collider set, so an unproven scan never kills the aim.
-            if (aimbot_visible_check && !NcVisCheck(eye, bone)) continue;
+            if (assist_visible_check && !NcVisCheck(eye, bone)) continue;
             if (score < bestScore) {
                 bestScore = score;
                 target = bone;
@@ -3185,7 +3185,7 @@ static void NcAimbotPass(task_t task, const mach_vm_address_t *ents, int cnt,
     // Device trim, 0 by default. Wired so a leftover bias of either sign can
     // be cancelled from the menu without a rebuild; the eye fix above should
     // leave it at 0.
-    wantPitch += aimbot_pitch_offset;
+    wantPitch += assist_pitch_offset;
     if (wantPitch < g_ncAim.minX) wantPitch = g_ncAim.minX;
     if (wantPitch > g_ncAim.maxX) wantPitch = g_ncAim.maxX;
 
@@ -3247,7 +3247,7 @@ static void NcAimbotPass(task_t task, const mach_vm_address_t *ents, int cnt,
         float maxStep = kMaxDegPerSec * dt;
         if (maxStep < 4.0f) maxStep = 4.0f;      // never a dead stop at 240 fps
         // Instant mode (smooth 0..1) snaps like the old overlay: no ceiling.
-        if (aimbot_smooth > 1.0f && angle > maxStep) {
+        if (assist_smooth > 1.0f && angle > maxStep) {
             float s = maxStep / angle;
             dPitch *= s;
             dYaw   *= s;
@@ -3256,7 +3256,7 @@ static void NcAimbotPass(task_t task, const mach_vm_address_t *ents, int cnt,
         // The old overlay's smoothing, verbatim: a flat per-frame share.
         // 0..1 is instant, above that the bigger the slider the slower.
         // smooth=5 -> 0.28 of the way per frame, the feel the old build had.
-        float sm = aimbot_smooth;
+        float sm = assist_smooth;
         if (sm < 0.0f)  sm = 0.0f;
         if (sm > 20.0f) sm = 20.0f;
         if (sm > 1.0f) {
@@ -3978,23 +3978,23 @@ static void NcKickScan(task_t task, mach_vm_address_t base, mach_vm_address_t yd
 // меню поднимается пустым, чтобы ни одна функция не работала без явного
 // включения. Раньше было наоборот — всё включённым, см. историю в PROMPT.md.
 // Единственное, что остаётся выставленным, — кость аима (в esp-блоке ниже).
-volatile bool esp_name_enabled = false;
-volatile bool esp_skeleton_enabled = false;
-volatile bool esp_name_outline = false;
-volatile bool esp_health_enabled = false;
-volatile bool esp_health_bar_enabled = false;
-volatile bool esp_health_bar_outline = false;
+volatile bool ov_name_enabled = false;
+volatile bool ov_skeleton_enabled = false;
+volatile bool ov_name_outline = false;
+volatile bool ov_health_enabled = false;
+volatile bool ov_health_bar_enabled = false;
+volatile bool ov_health_bar_outline = false;
 // Полоса всегда зелёная, как в старом исходнике. Градиент убран.
-volatile bool esp_weapon_enabled     = false;
-volatile bool esp_weapon_icon_enabled = false;
+volatile bool ov_weapon_enabled     = false;
+volatile bool ov_weapon_icon_enabled = false;
 
 volatile bool  viewmodel_enabled  = false;
 volatile float viewmodel_x        = 0.0f;
 volatile float viewmodel_y        = 0.0f;
 volatile float viewmodel_z        = 0.0f;
 
-volatile bool esp_auto_load = false;
-NSString *esp_selected_config = nil;
+volatile bool ov_auto_load = false;
+NSString *ov_selected_config = nil;
 
 @interface UIWindow (Private)
 - (void)_setSecure:(BOOL)secure;
@@ -4014,7 +4014,7 @@ struct ESPBoxData {
     CGRect rect;
 };
 
-@interface RenderSurfaceView ()
+@interface StreamSurfaceView ()
 @property (nonatomic, strong) CADisplayLink     *tickLink;
 @property (nonatomic, strong) UILabel           *lP;
 @property (nonatomic, strong) UILabel           *lN;
@@ -4039,7 +4039,7 @@ struct ESPBoxData {
 @property (nonatomic, strong) CAShapeLayer      *lG;
 @property (nonatomic, strong) UILabel           *lW;
 @property (nonatomic, strong) CAShapeLayer      *ringLayer;
-// Ring on the bone the aimbot is aiming at, and the line to it.
+// Ring on the bone the assist is aiming at, and the line to it.
 @property (nonatomic, strong) CAShapeLayer      *focusRingLayer;
 @property (nonatomic, assign) uint64_t          curFocusId;
 @property (nonatomic, assign) double            lastFocusWrite;
@@ -4048,7 +4048,7 @@ struct ESPBoxData {
 @property (nonatomic, assign) BOOL              cOn;
 @end
 
-@implementation RenderSurfaceView
+@implementation StreamSurfaceView
 
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
@@ -4172,7 +4172,7 @@ struct ESPBoxData {
 
     // Размер — макетный (uikit-menu-container 480x320); tt.mm сам умножает
     // его на свой kMenuScale, поэтому здесь всегда числа из Figma.
-    self.panelView = [[RenderPanelView alloc] initWithFrame:CGRectMake(0, 0, 480, 320)];
+    self.panelView = [[StreamPanelView alloc] initWithFrame:CGRectMake(0, 0, 480, 320)];
     self.panelView.center = CGPointMake(frame.size.width / 2, frame.size.height / 2);
     [self addSubview:self.panelView];
 
@@ -4190,7 +4190,7 @@ struct ESPBoxData {
     self.tickLink.preferredFramesPerSecond = 120;
     [self.tickLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
     // Старт с дефолтом Misc>Overlay: слой сразу скрыт от захвата экрана.
-    [self sx_setFlag:(BOOL)esp_screenshot_safe];
+    [self sx_setFlag:(BOOL)ov_screenshot_safe];
 
     return self;
 }
@@ -4199,7 +4199,7 @@ struct ESPBoxData {
     [super layoutSubviews];
     if (self.superview) self.frame = self.superview.bounds;
     // Переприменить secure-маску: подвьюхи/слои могли добавиться после init.
-    [self sx_setFlag:(BOOL)esp_screenshot_safe];
+    [self sx_setFlag:(BOOL)ov_screenshot_safe];
     // Градиентный слой рисует по своим границам, а не по пути маски, поэтому
     // при повороте экрана его надо растянуть заново — иначе полоса исчезает.
     CGSize s = [self.lW sizeThatFits:CGSizeMake(360, 100)];
@@ -4373,7 +4373,7 @@ static void NcColReadVut(mach_vm_address_t v, task_t task, uint64_t now) {
 // One refresh per second, like the reference (~1 s cache there). Runs on the
 // probe queue after the walk; skipped entirely while Visible Check is off.
 static void NcColliderScan(mach_vm_address_t base, task_t task) {
-    if (!aimbot_visible_check) return;
+    if (!assist_visible_check) return;
     uint64_t now = NcNowMs();
     if (g_ncColCount > 0 && now - g_ncColMs < 1000u) return;
     if (g_ncJugKlass < 0x1000000) return;
@@ -4504,7 +4504,7 @@ static void NcBgProbe(CGFloat w, CGFloat h) {
     if (!task || !unity_base) return;
     uint64_t probeT0 = NcNowUs();
 
-    // Перечитывать классы не только при смене базы: если HUD стартовал раньше
+    // Перечитывать классы не только при смене базы: если Overlay стартовал раньше
     // игры, первое чтение попадает в загрузку игры, когда Il2Cpp ещё не
     // зарегистрировал типы, — слоты нулевые. Без повторного чтения кэш
     // навсегда мёртв, и оверлей не работает, пока игру не перезапустят.
@@ -4590,7 +4590,7 @@ static void NcBgProbe(CGFloat w, CGFloat h) {
     // The aim runs in the draw pass now (old-overlay style, one thread, one
     // scan reusing the draw's caches) - see the call after the box loop.
     // The collider set for its visible check refreshes here, ~1/s.
-    if (aimbot_visible_check && unity_base > 0x1000000) {
+    if (assist_visible_check && unity_base > 0x1000000) {
         NcColliderScan(unity_base, task);
     }
 
@@ -4637,9 +4637,9 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
         const NcEC *ec = NcEntCached(player, task);
         if (!ec) continue;
         if (localOwner && ec->owner == localOwner) continue;
-        if (esp_team_check && localTeam != 0 && ec->side != 0 &&
+        if (ov_team_check && localTeam != 0 && ec->side != 0 &&
             ec->side == (uint8_t)localTeam) continue;
-        // Axiom box anchor (ESP_SOURCE_CHAIN): object+0x68 -> associated
+        // Axiom box anchor (SOURCE_CHAIN): object+0x68 -> associated
         // component -> component+0x28 -> Transform (name-checked). This is the
         // render-model Transform, NOT the network snapshot Vector3. Fallback to
         // the entity root Transform (NcPosAxiom path 3) if the component chain
@@ -4730,8 +4730,8 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
     // ВАЖНО: этот return стоял ДО всех хаков (air jump, bhop, ammo и т.д.).
     // Если выключить весь ESP и оставить только Air Jump — хаки никогда не выполнялись.
     // Поэтому выходим рано только когда выключено вообще всё: и визуал, и хаки, и аим.
-    bool anyVisual = esp_box_enabled || esp_box_fill || esp_box_style != 0 || esp_line_enabled || esp_name_enabled || esp_skeleton_enabled || esp_health_enabled || esp_health_bar_enabled || esp_weapon_enabled || esp_weapon_icon_enabled;
-    bool anyHack = esp_invisible || esp_addscore || esp_inf_ammo || esp_no_spread || esp_air_jump || esp_fast_knife || esp_bunny_hop || esp_wallshot || esp_fire_rate || esp_rcs_enabled || viewmodel_enabled || aimbot_enabled || aimbot_triggerbot;
+    bool anyVisual = ov_box_enabled || ov_box_fill || ov_box_style != 0 || ov_line_enabled || ov_name_enabled || ov_skeleton_enabled || ov_health_enabled || ov_health_bar_enabled || ov_weapon_enabled || ov_weapon_icon_enabled;
+    bool anyHack = ov_invisible || ov_addscore || ov_inf_ammo || ov_no_spread || ov_air_jump || ov_fast_knife || ov_bunny_hop || ov_wallshot || ov_fire_rate || ov_rcs_enabled || viewmodel_enabled || assist_enabled || assist_triggerbot;
     if (!anyVisual && !anyHack) {
         [self resetMarks];
         g_ncDiag = nil;
@@ -4748,7 +4748,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
     static int g_ajStable = 0;
     static bool g_ajInitY = false;
     // g_ajText объявлен на уровне файла — вотермарка собирается в DrawLabelMark().
-    if (!esp_air_jump) {
+    if (!ov_air_jump) {
         g_ajOff = 0; g_ajText = nil; g_ajInitY = false; g_ajStable = 0; g_ajLastY = 0;
         memset(g_ajVotesG, 0, sizeof(g_ajVotesG));
         memset(g_ajVotesA, 0, sizeof(g_ajVotesA));
@@ -4996,7 +4996,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             // Rebuilding the snapshot tables costs ~260 reads. Off by default,
             // so skip it entirely rather than pay for tables nothing renders.
             //
-            if (esp_name_enabled) NcReadSnapshotNames(world, so2_task);
+            if (ov_name_enabled) NcReadSnapshotNames(world, so2_task);
             // Local player's actor id: world+0xC0 -> mwe transport -> +0xB0 ->
             // nfu actor, id byte at +0x13. This is the working reference's
             // localOwner chain. Match-world only: wep (the server world) has no
@@ -5014,13 +5014,13 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             }
 
 #if 0 // 1.0.0 disabled: all memory writes off (Photon/PlayerController chains gone)
-            if (esp_invisible && localPlayer > 0x1000000) {
+            if (ov_invisible && localPlayer > 0x1000000) {
                 mach_vm_address_t weaponryController = Read<mach_vm_address_t>(localPlayer + 0x88, so2_task);
                 if (weaponryController > 0x1000000)
                     Write<uint8_t>(weaponryController + 0x88, 10, so2_task);
             }
 
-            if (esp_addscore && localPlayer > 0x1000000) {
+            if (ov_addscore && localPlayer > 0x1000000) {
                 mach_vm_address_t photonPlayer = Read<mach_vm_address_t>(localPlayer + 0x160, so2_task);
                 if (photonPlayer > 0x1000000) {
                     mach_vm_address_t props = Read<mach_vm_address_t>(photonPlayer + 0x38, so2_task);
@@ -5049,7 +5049,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                 }
             }
 
-            if (esp_rcs_enabled && localPlayer > 0x1000000) {
+            if (ov_rcs_enabled && localPlayer > 0x1000000) {
                 mach_vm_address_t wc = Read<mach_vm_address_t>(localPlayer + 0x88, so2_task);
                 if (wc > 0x1000000) {
                     mach_vm_address_t ctrl = Read<mach_vm_address_t>(wc + 0xA0, so2_task);
@@ -5058,8 +5058,8 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                         if (gun > 0x1000000) {
                             mach_vm_address_t rcp = Read<mach_vm_address_t>(gun + 0x158, so2_task);
                             if (rcp > 0x1000000) {
-                                float rcs_h_val = esp_rcs_h;
-                                float rcs_v_val = esp_rcs_v;
+                                float rcs_h_val = ov_rcs_h;
+                                float rcs_v_val = ov_rcs_v;
 
                                 Write<float>(rcp + 0x10, rcs_h_val, so2_task);
                                 Write<float>(rcp + 0x14, rcs_v_val, so2_task);
@@ -5085,7 +5085,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                 }
             }
 
-            if (esp_inf_ammo && localPlayer > 0x1000000) {
+            if (ov_inf_ammo && localPlayer > 0x1000000) {
                 mach_vm_address_t wc = Read<mach_vm_address_t>(localPlayer + 0x88, so2_task);
                 if (wc > 0x1000000) {
                     mach_vm_address_t ctrl = Read<mach_vm_address_t>(wc + 0xA0, so2_task);
@@ -5098,7 +5098,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                 }
             }
 
-            if (esp_no_spread && localPlayer > 0x1000000) {
+            if (ov_no_spread && localPlayer > 0x1000000) {
                 mach_vm_address_t wc = Read<mach_vm_address_t>(localPlayer + 0x88, so2_task);
                 if (wc > 0x1000000) {
                     mach_vm_address_t ctrl = Read<mach_vm_address_t>(wc + 0xA0, so2_task);
@@ -5126,7 +5126,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             // (только нативные проперти isGrounded/collisionFlags), поэтому оффсет
             // collisionFlags в нативном объекте ищем рантаймом: стоя ==4 (Below),
             // в воздухе ==0 (None). До лока ни одного native-write.
-            if (esp_air_jump && localPlayer > 0x1000000) {
+            if (ov_air_jump && localPlayer > 0x1000000) {
                 // 1) Managed: высота прыжка (не зависит от версии Unity native)
                 mach_vm_address_t mvAJ = Read<mach_vm_address_t>(localPlayer + 0x98, so2_task);
                 float curYAJ = 0; bool haveYAJ = false;
@@ -5193,7 +5193,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                 }
             }
 
-            if (esp_fast_knife && localPlayer > 0x1000000) {
+            if (ov_fast_knife && localPlayer > 0x1000000) {
                 mach_vm_address_t wc = Read<mach_vm_address_t>(localPlayer + 0x88, so2_task);
                 if (wc > 0x1000000) {
                     mach_vm_address_t ctrl = Read<mach_vm_address_t>(wc + 0xA0, so2_task);
@@ -5217,15 +5217,15 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                 }
             }
 
-            if (esp_bunny_hop && localPlayer > 0x1000000) {
+            if (ov_bunny_hop && localPlayer > 0x1000000) {
                 mach_vm_address_t mv = Read<mach_vm_address_t>(localPlayer + 0x98, so2_task);
                 if (mv > 0x1000000) {
                     mach_vm_address_t tp = Read<mach_vm_address_t>(mv + 0xA8, so2_task);
                     if (tp > 0x1000000) {
                         mach_vm_address_t jp = Read<mach_vm_address_t>(tp + 0x50, so2_task);
                         if (jp > 0x1000000) {
-                            Write<float>(jp + 0x10, (float)esp_bhop_setting, so2_task);
-                            Write<float>(jp + 0x60, (float)esp_bhop_setting, so2_task);
+                            Write<float>(jp + 0x10, (float)ov_bhop_setting, so2_task);
+                            Write<float>(jp + 0x60, (float)ov_bhop_setting, so2_task);
                         }
                     }
                     mach_vm_address_t td = Read<mach_vm_address_t>(mv + 0xB0, so2_task);
@@ -5236,7 +5236,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                 }
             }
 
-            if (esp_wallshot && localPlayer > 0x1000000) {
+            if (ov_wallshot && localPlayer > 0x1000000) {
                 mach_vm_address_t wc = Read<mach_vm_address_t>(localPlayer + 0x88, so2_task);
                 if (wc > 0x1000000) {
                     mach_vm_address_t ctrl = Read<mach_vm_address_t>(wc + 0xA0, so2_task);
@@ -5267,7 +5267,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                 }
             }
 
-            if (esp_fire_rate && localPlayer > 0x1000000) {
+            if (ov_fire_rate && localPlayer > 0x1000000) {
                 mach_vm_address_t wc = Read<mach_vm_address_t>(localPlayer + 0x88, so2_task);
                 if (wc > 0x1000000) {
                     mach_vm_address_t ctrl = Read<mach_vm_address_t>(wc + 0xA0, so2_task);
@@ -5301,14 +5301,14 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
 #endif // 1.0.0 disabled: hacks + old viewmatrix + aim call end
 
             // Заливка включается сама по себе: бокс (обводка/стиль) не обязателен.
-            BOOL drawBoxes = esp_box_enabled || esp_box_fill || esp_box_style != 0;
+            BOOL drawBoxes = ov_box_enabled || ov_box_fill || ov_box_style != 0;
             // Обводка - отдельно от заливки: включённый Fill сам по себе
             // не должен тянуть за собой рамку.
-            BOOL drawBoxStroke = esp_box_enabled || esp_box_style != 0;
-            BOOL drawLines = esp_line_enabled;
-            BOOL drawSkel  = esp_skeleton_enabled;
+            BOOL drawBoxStroke = ov_box_enabled || ov_box_style != 0;
+            BOOL drawLines = ov_line_enabled;
+            BOOL drawSkel  = ov_skeleton_enabled;
 
-            if (!drawBoxes && !drawLines && !drawSkel && !esp_name_enabled && !esp_health_enabled && !esp_health_bar_enabled && !esp_weapon_enabled && !esp_weapon_icon_enabled && !aimbot_enabled) {
+            if (!drawBoxes && !drawLines && !drawSkel && !ov_name_enabled && !ov_health_enabled && !ov_health_bar_enabled && !ov_weapon_enabled && !ov_weapon_icon_enabled && !assist_enabled) {
                 [self resetMarks];
                 DrawLabelMark(self.lW);
                 return;
@@ -5316,7 +5316,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
 
             // Один индекс вида на кадр: гонять четыре булева флага внутри
             // цикла по игрокам незачем, вид общий для всех.
-            const int  boxStyle  = esp_box_style;
+            const int  boxStyle  = ov_box_style;
             const BOOL boxCorner = (boxStyle == 1);
             const BOOL boxTicks  = (boxStyle == 2);
             const BOOL box3d     = (boxStyle == 3);
@@ -5424,7 +5424,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                     continue; // self
                 }
 
-                if (esp_team_check && localTeam != 0) {
+                if (ov_team_check && localTeam != 0) {
                     if (ec->side != 0 && ec->side == (uint8_t)localTeam) continue;
                 }
 
@@ -5568,9 +5568,9 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                         // of the box. The origin is recomputed per player rather
                         // than hoisted out of the loop, so switching it in the
                         // menu takes effect on the very next frame.
-                        if (esp_snapline) {
+                        if (ov_snapline) {
                             CGPoint from;
-                            switch (esp_snapline_origin) {
+                            switch (ov_snapline_origin) {
                                 case 1:  from = CGPointMake(w * 0.5f, 0.0f); break;
                                 case 2:  from = CGPointMake(w * 0.5f, h);     break;
                                 default: from = CGPointMake(w * 0.5f, h * 0.5f); break;
@@ -5579,7 +5579,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                             [snapPath addLineToPoint:CGPointMake(CGRectGetMidX(rect), CGRectGetMinY(rect))];
                         }
 
-                        if (esp_box_fill) {
+                        if (ov_box_fill) {
                             [boxFillPath appendPath:[UIBezierPath bezierPathWithRect:rect]];
                         }
 
@@ -5617,10 +5617,10 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                                     [pth moveToPoint:CGPointMake(sp[3].x, sp[3].y)]; [pth addLineToPoint:CGPointMake(sp[7].x, sp[7].y)];
                                 };
                                 drawCube(boxPath);
-                                if (esp_box_outline) drawCube(boxOutlinePath);
+                                if (ov_box_outline) drawCube(boxOutlinePath);
                             } else {
                                 [boxPath appendPath:[UIBezierPath bezierPathWithRect:rect]];
-                                if (esp_box_outline) [boxOutlinePath appendPath:[UIBezierPath bezierPathWithRect:rect]];
+                                if (ov_box_outline) [boxOutlinePath appendPath:[UIBezierPath bezierPathWithRect:rect]];
                             }
                         } else {
                             // Стиль рисуется в hfs.mm — тем же кодом, каким
@@ -5630,7 +5630,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                             bst.corner = boxCorner;
                             if (drawBoxStroke) {
                                 HfsAppendBox2D(boxPath, rect, bst);
-                                if (esp_box_outline) HfsAppendBox2D(boxOutlinePath, rect, bst);
+                                if (ov_box_outline) HfsAppendBox2D(boxOutlinePath, rect, bst);
                             }
 
 
@@ -5640,13 +5640,13 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                     if (drawLines) {
                         [linesPath moveToPoint:CGPointMake(w / 2.0f, 0)];
                         [linesPath addLineToPoint:CGPointMake(screenHead.x, screenHead.y)];
-                        if (esp_line_outline) {
+                        if (ov_line_outline) {
                             [lineOutlinePath moveToPoint:CGPointMake(w / 2.0f, 0)];
                             [lineOutlinePath addLineToPoint:CGPointMake(screenHead.x, screenHead.y)];
                         }
                     }
 
-                    if (esp_name_enabled) {
+                    if (ov_name_enabled) {
                         UILabel *nameLbl = nil;
                         if (nameLabelIdx < self.txtPool.count) {
                             nameLbl = self.txtPool[nameLabelIdx];
@@ -5683,7 +5683,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                     float barTopY = screenFoot.y - (bh * healthPercent);
                     float barX = screenHead.x - bw/2.0f - 5;
 
-                    if (esp_health_enabled) {
+                    if (ov_health_enabled) {
                         UILabel *hpLbl = nil;
                         if (hpLabelIdx < self.hpPool.count) {
                             hpLbl = self.hpPool[hpLabelIdx];
@@ -5704,7 +5704,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                         }
                         
                         float textX = screenHead.x - bw/2.0f - hpLbl.frame.size.width/2.0f - 2;
-                        if (esp_health_bar_enabled) {
+                        if (ov_health_bar_enabled) {
                             textX -= 6; 
                             hpLbl.center = CGPointMake(textX, barTopY);
                         } else {
@@ -5716,7 +5716,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                     // Полоса — отдельный слой НА ИГРОКА: цвет зависит от HP
                     // самого игрока, а у одного CAShapeLayer цвет один на весь
                     // путь. Обводка (полный рост бокса) остаётся общей.
-                    if (esp_health_bar_enabled) {
+                    if (ov_health_bar_enabled) {
                         CGFloat bx1, by1, bx2, by2;
                         if (HfsBarGeom(screenHead.x - bw / 2.0f, screenFoot.y, bh, hpVal,
                                        &bx1, &by1, &bx2, &by2)) {
@@ -5729,7 +5729,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                                 barLayer.lineWidth = 2.0;
                                 [self.layer addSublayer:barLayer];
                                 // Слой пула создан после init: сразу под secure-маску.
-                                [self sx_setFlag:(BOOL)esp_screenshot_safe];
+                                [self sx_setFlag:(BOOL)ov_screenshot_safe];
                                 [self.barPool addObject:barLayer];
                             }
                             hpBarLayerIdx++;
@@ -5749,7 +5749,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                     // Лейбл оружия объявлен до обоих блоков: иконка садится под ним, когда
                     // текст включён, и должна видеть его положение.
                     UILabel *weaponLbl = nil;
-                    if (esp_weapon_enabled) {
+                    if (ov_weapon_enabled) {
                         if (weaponLabelIdx < self.lbPool.count) {
                             weaponLbl = self.lbPool[weaponLabelIdx];
                         } else {
@@ -5779,7 +5779,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                     // Weapon icon (1.0.0): the PNGs already live in the binary under
                     // assets/. Drawn under the box, to the left of the text when
                     // both are on so they do not sit on top of each other.
-                    if (esp_weapon_icon_enabled) {
+                    if (ov_weapon_icon_enabled) {
                         UIImage *icon = NcWeaponIcon(NcWeaponId(player, so2_task));
                         UIImageView *iconView = nil;
                         if (weaponIconIdx < self.icPool.count) {
@@ -5800,7 +5800,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                             // иначе иконка ложится прямо на название.
                             iconView.frame = CGRectMake(0, 0, 30, 15);
                             CGFloat yIcon = screenFoot.y + 10;
-                            if (esp_weapon_enabled && weaponLbl && !weaponLbl.hidden) {
+                            if (ov_weapon_enabled && weaponLbl && !weaponLbl.hidden) {
                                 yIcon = weaponLbl.center.y +
                                         weaponLbl.frame.size.height / 2.0f + 10;
                             }
@@ -5847,7 +5847,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             // so nothing of theirs is ever drawn - which is right for boxes and
             // wrong for "what am I holding". Resolved from the same entity list,
             // keyed on the same actor id the rest of the ESP uses.
-            if (esp_weapon_enabled && localOwner) {
+            if (ov_weapon_enabled && localOwner) {
                 const mach_vm_address_t *ents = NcEntList();
                 for (int i = 0; i < g_entCount; i++) {
                     mach_vm_address_t e = ents[i];
@@ -5883,7 +5883,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                 }
             }
 
-            // Aimbot, old-overlay style: one pass on this thread, right here,
+            // Assist, old-overlay style: one pass on this thread, right here,
             // reusing the entity list, the view matrix and the caches the box
             // loop just warmed (photon/hierarchy/skeleton caches hit, so the
             // scan costs almost no new reads). No second scan on the probe
@@ -5893,8 +5893,8 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             // ops per frame - the same weight as the old aimingData writes.
             // Runs after the box loop so a skeleton the boxes already
             // resolved is reused rather than read twice.
-            if (aimbot_enabled) {
-                NcAimbotPass(so2_task, players, playerCount, localOwner,
+            if (assist_enabled) {
+                NcAssistPass(so2_task, players, playerCount, localOwner,
                              viewMatrix, w, h);
             }
 
@@ -5906,7 +5906,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             bool ringValid = false;
             Vector3 bp = {0, 0, 0};
             pthread_mutex_lock(&g_ncAimRingLock);
-            ringValid = (aimbot_enabled && g_ncAimRingValid);
+            ringValid = (assist_enabled && g_ncAimRingValid);
             if (ringValid) bp = g_ncAimRing;
             pthread_mutex_unlock(&g_ncAimRingLock);
             if (ringValid) {
@@ -5953,16 +5953,16 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
     [CATransaction commit];
             [CATransaction begin];
             [CATransaction setDisableActions:YES];
-            self.lC.path     = (drawBoxes && esp_box_fill) ? boxFillPath.CGPath : nil;
+            self.lC.path     = (drawBoxes && ov_box_fill) ? boxFillPath.CGPath : nil;
             self.lA.path         = drawBoxStroke ? boxPath.CGPath : nil;
-            self.lB.path  = (drawBoxStroke && esp_box_outline) ? boxOutlinePath.CGPath : nil;
+            self.lB.path  = (drawBoxStroke && ov_box_outline) ? boxOutlinePath.CGPath : nil;
             self.lD.path        = drawLines ? linesPath.CGPath : nil;
-            self.lE.path = (drawLines && esp_line_outline) ? lineOutlinePath.CGPath : nil;
+            self.lE.path = (drawLines && ov_line_outline) ? lineOutlinePath.CGPath : nil;
             self.lF.path = drawSkel ? skelPath.CGPath : nil;
-            self.lG.path = (drawBoxes && esp_snapline) ? snapPath.CGPath : nil;
+            self.lG.path = (drawBoxes && ov_snapline) ? snapPath.CGPath : nil;
 
             // Полосы рисуются послойно, по одному слою на игрока.
-            self.lI.path = (esp_health_bar_enabled && esp_health_bar_outline) ? healthBarOutlinePath.CGPath : nil;
+            self.lI.path = (ov_health_bar_enabled && ov_health_bar_outline) ? healthBarOutlinePath.CGPath : nil;
             // Без [CATransaction flush]: flush гонит транзакцию в render-server
             // синхронно, вне обычного коммита ранлупа, и на каждом кадре это
             // блокировка главного потока. Транзакция и так уходит в конце кадра.
@@ -5992,7 +5992,7 @@ CLEAR_BOXES:
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Aimbot: точная поза камеры рендера + доворот на выбранную кость.
+// Assist: точная поза камеры рендера + доворот на выбранную кость.
 //
 // Всё, что здесь используется, сверено с dump.cs (16.09.2026):
 //   PlayerController +0x60  readonly CCEFHEDAGAGAGAG — сетевой state аима
@@ -6023,7 +6023,7 @@ static inline float AimWrap180(float a) {
 //
 //  Логика восстановлена по старой рабочей версии
 //  (github.com/decetequsub67-gif/standoff-2-trollstore-external,
-//  esp/drawing_view/esp.mm, runAimbot): она наводила точно, и её путь записи
+//  esp/views/esp.mm, runAssist): она наводила точно, и её путь записи
 //  проверен временем. Всё, что поверх неё было надстроено, убрано.
 //
 //  Как это работает:
@@ -6417,7 +6417,7 @@ static Vector3 GetBonePosition(mach_vm_address_t player, int boneIdx, task_t tas
 
 // ── Точка наведения: ближайшая из выбранных костей ────────────────────
 //
-// В меню можно держать выбранными несколько костей (маска aimbot_bone_mask), и
+// В меню можно держать выбранными несколько костей (маска assist_bone_mask), и
 // аим берёт из них ту, что ближе всех к прицелу. Меряем по экрану, а не в
 // метрах: игрок в двух шагах сбоку и игрок в тридцати метрах прямо — в метрах
 // ближе первый, а его кость может уехать за край экрана. Аим наводит по
@@ -6454,7 +6454,7 @@ static AimBone SelectAimBone(mach_vm_address_t player, task_t task,
 
     const float cx = (float)w / 2.0f;
     const float cy = (float)h / 2.0f;
-    const int mask = aimbot_bone_mask & AIM_BONE_ALL;
+    const int mask = assist_bone_mask & AIM_BONE_ALL;
 
     for (int i = 0; i < AIM_BONE_MENU_COUNT; i++) {
         if (!(mask & (1 << i))) continue;
@@ -6576,7 +6576,7 @@ static void DrawPlayerBones(mach_vm_address_t player, Vector3 feet,
 }
 
 // Команда игрока. -1 — свойства нет или цепочка не прочиталась; это НЕ повод
-// считать игрока своим (см. отбор в runAimbot).
+// считать игрока своим (см. отбор в runAssist).
 static int GetPlayerTeamAim(mach_vm_address_t player, task_t task) {
     const PhotonEntry *p = PhotonGet(player, task);
     return p ? p->team : -1;

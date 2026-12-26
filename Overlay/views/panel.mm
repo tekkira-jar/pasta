@@ -1,8 +1,8 @@
 // tt.mm — compact UIKit overlay menu.
 
-#import "tt.h"
-#import "esp.h"
-#import "../sources/HUDHelper.h"
+#import "panel.h"
+#import "stream.h"
+#import "../sources/OverlayHelper.h"
 #include "obfusheader.h"
 
 static const CGFloat kMVScale       = 0.9;
@@ -32,36 +32,36 @@ static UIColor *MVSidebarBackground(void)
 static void MVApplyVisualDefaults(void)
 {
     // Only three visual features are exposed by this menu: Box, HP, Name.
-    esp_box_outline   = false;
-    esp_box_fill      = false;
-    esp_box_corner    = false;
-    esp_box_style     = 0;
-    esp_box_3d        = false;
-    esp_box_3d_corner = false;
-    esp_line_enabled  = false;
-    esp_line_outline  = false;
-    esp_snapline      = false;
-    esp_skeleton_enabled     = false;
-    esp_weapon_enabled       = false;
-    esp_weapon_icon_enabled  = false;
-    esp_name_outline         = false;
-    esp_health_bar_outline   = false;
-    esp_invisible  = false;
-    esp_addscore   = false;
-    esp_inf_ammo   = false;
-    esp_no_spread  = false;
-    esp_air_jump   = false;
-    esp_fast_knife = false;
-    esp_bunny_hop  = false;
-    esp_wallshot   = false;
-    esp_fire_rate  = false;
-    aimbot_enabled        = false;
-    aimbot_triggerbot     = false;
-    aimbot_knife_bot      = false;
-    aimbot_fov_visible    = false;
-    esp_rcs_enabled       = false;
+    ov_box_outline   = false;
+    ov_box_fill      = false;
+    ov_box_corner    = false;
+    ov_box_style     = 0;
+    ov_box_3d        = false;
+    ov_box_3d_corner = false;
+    ov_line_enabled  = false;
+    ov_line_outline  = false;
+    ov_snapline      = false;
+    ov_skeleton_enabled     = false;
+    ov_weapon_enabled       = false;
+    ov_weapon_icon_enabled  = false;
+    ov_name_outline         = false;
+    ov_health_bar_outline   = false;
+    ov_invisible  = false;
+    ov_addscore   = false;
+    ov_inf_ammo   = false;
+    ov_no_spread  = false;
+    ov_air_jump   = false;
+    ov_fast_knife = false;
+    ov_bunny_hop  = false;
+    ov_wallshot   = false;
+    ov_fire_rate  = false;
+    assist_enabled        = false;
+    assist_triggerbot     = false;
+    assist_knife_bot      = false;
+    assist_fov_visible    = false;
+    ov_rcs_enabled       = false;
     viewmodel_enabled     = false;
-    esp_team_check        = true;
+    ov_team_check        = true;
 }
 
 #pragma mark - Toggle row
@@ -277,10 +277,10 @@ static void MVApplyVisualDefaults(void)
 
 #pragma mark - Menu
 
-@interface RenderPanelView () <UIGestureRecognizerDelegate>
+@interface StreamPanelView () <UIGestureRecognizerDelegate>
 @end
 
-@implementation RenderPanelView {
+@implementation StreamPanelView {
     UIView *_sidebar;
     UIView *_sidebarDivider;
     UIView *_content;
@@ -397,45 +397,45 @@ static void MVApplyVisualDefaults(void)
     CGFloat rowW = contentW - MV(40.0);
     CGFloat rowY = MV(72.0);
 
-    _boxRow = [[MVMenuRow alloc] initWithTitle:@(OBF("Box")) on:esp_box_enabled];
+    _boxRow = [[MVMenuRow alloc] initWithTitle:@(OBF("Box")) on:ov_box_enabled];
     _boxRow.frame = CGRectMake(rowX, rowY, rowW, MV(kMVRowH));
     _boxRow.onChange = ^(BOOL on) {
-        esp_box_enabled = on;
+        ov_box_enabled = on;
         if (on) {
-            esp_box_outline = false;
-            esp_box_fill = false;
-            esp_box_corner = false;
-            esp_box_style = 0;
-            esp_box_3d = false;
+            ov_box_outline = false;
+            ov_box_fill = false;
+            ov_box_corner = false;
+            ov_box_style = 0;
+            ov_box_3d = false;
         }
     };
     [_visualPage addSubview:_boxRow];
 
-    _hpRow = [[MVMenuRow alloc] initWithTitle:@(OBF("HP")) on:(esp_health_enabled || esp_health_bar_enabled)];
+    _hpRow = [[MVMenuRow alloc] initWithTitle:@(OBF("HP")) on:(ov_health_enabled || ov_health_bar_enabled)];
     _hpRow.frame = CGRectMake(rowX, rowY + MV(kMVRowH + kMVRowGap), rowW, MV(kMVRowH));
     _hpRow.onChange = ^(BOOL on) {
-        esp_health_enabled = on;
-        esp_health_bar_enabled = on;
-        esp_health_bar_outline = false;
+        ov_health_enabled = on;
+        ov_health_bar_enabled = on;
+        ov_health_bar_outline = false;
     };
     [_visualPage addSubview:_hpRow];
 
-    _nameRow = [[MVMenuRow alloc] initWithTitle:@(OBF("Name")) on:esp_name_enabled];
+    _nameRow = [[MVMenuRow alloc] initWithTitle:@(OBF("Name")) on:ov_name_enabled];
     _nameRow.frame = CGRectMake(rowX, rowY + 2.0 * MV(kMVRowH + kMVRowGap), rowW, MV(kMVRowH));
     _nameRow.onChange = ^(BOOL on) {
-        esp_name_enabled = on;
+        ov_name_enabled = on;
     };
     [_visualPage addSubview:_nameRow];
 
     _unloadButton = [[MVMenuAction alloc] initWithTitle:@(OBF("Unload"))];
     _unloadButton.frame = CGRectMake(rowX, MV(78.0), rowW, MV(46.0));
     _unloadButton.onTap = ^{
-        BGSetRunning(NO);
+        OverlaySetRunning(NO);
     };
     [_settingsPage addSubview:_unloadButton];
 
     _bootBadge = [[UILabel alloc] initWithFrame:CGRectMake(contentW - MV(82.0), MV(18.0), MV(62.0), MV(24.0))];
-    _bootBadge.text = @(OBF("HUD OK"));
+    _bootBadge.text = @(OBF("OK"));
     _bootBadge.textAlignment = NSTextAlignmentCenter;
     _bootBadge.textColor = [UIColor colorWithRed:0.35 green:0.95 blue:0.45 alpha:1.0];
     _bootBadge.backgroundColor = [UIColor colorWithRed:0.35 green:0.95 blue:0.45 alpha:0.16];
@@ -448,7 +448,7 @@ static void MVApplyVisualDefaults(void)
     [_content addSubview:_bootBadge];
 
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        RenderPanelView *strongSelf = weakSelf;
+        StreamPanelView *strongSelf = weakSelf;
         if (!strongSelf) return;
         [UIView animateWithDuration:0.4 animations:^{
             strongSelf->_bootBadge.alpha = 0.0;

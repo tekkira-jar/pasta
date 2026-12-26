@@ -6,7 +6,7 @@
 // ================================================================================
 
 //
-//  TSEventFetcher.h
+//  EventFetcher.h
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -14,7 +14,7 @@
 
 #import <UIKit/UIKit.h>
 
-@interface TSEventFetcher : NSObject
+@interface EventFetcher : NSObject
 + (NSInteger)receiveAXEventID:(NSInteger)pointId
            atGlobalCoordinate:(CGPoint)point
                withTouchPhase:(UITouchPhase)phase

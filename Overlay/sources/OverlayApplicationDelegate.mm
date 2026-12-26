@@ -6,7 +6,7 @@
 // ================================================================================
 
 //
-//  HUDMainApplicationDelegate.mm
+//  OverlayApplicationDelegate.mm
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -16,21 +16,21 @@
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 
-#import "HUDMainApplicationDelegate.h"
-#import "HUDMainWindow.h"
+#import "OverlayApplicationDelegate.h"
+#import "OverlayWindow.h"
 
 #import "SBSAccessibilityWindowHostingController.h"
 #import "UIWindow+Private.h"
 
-#import "../drawing_view/esp.h"
+#import "../views/stream.h"
 #import "UIView+SecureView.h"
 
 
-@interface HUDLandscapeContainerViewController : UIViewController
+@interface OverlayContainerViewController : UIViewController
 @property (nonatomic, strong) UIView *contentView;
 @end
 
-@implementation HUDLandscapeContainerViewController
+@implementation OverlayContainerViewController
 
 - (instancetype)init {
     self = [super init];
@@ -70,9 +70,9 @@
 }
 @end
 
-#pragma mark - HUDMainApplicationDelegate
+#pragma mark - OverlayApplicationDelegate
 
-@implementation HUDMainApplicationDelegate {
+@implementation OverlayApplicationDelegate {
     SBSAccessibilityWindowHostingController *_windowHostingController;
 }
 
@@ -80,7 +80,7 @@
 {
     if (self = [super init])
     {
-        //log_debug(OS_LOG_DEFAULT, "- [HUDMainApplicationDelegate init]");
+        //log_debug(OS_LOG_DEFAULT, "- [OverlayApplicationDelegate init]");
     }
     return self;
 }
@@ -115,21 +115,21 @@
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary <UIApplicationLaunchOptionsKey, id> *)launchOptions
 {
-    //log_debug(OS_LOG_DEFAULT, "- [HUDMainApplicationDelegate application:%{public}@ didFinishLaunchingWithOptions:%{public}@]", application, launchOptions);
+    //log_debug(OS_LOG_DEFAULT, "- [OverlayApplicationDelegate application:%{public}@ didFinishLaunchingWithOptions:%{public}@]", application, launchOptions);
 
-    HUDLandscapeContainerViewController *container = [[HUDLandscapeContainerViewController alloc] init];
+    OverlayContainerViewController *container = [[OverlayContainerViewController alloc] init];
 
-    ESP_View *espView = [[ESP_View alloc] initWithFrame:container.contentView.bounds];
+    StreamSurfaceView *espView = [[StreamSurfaceView alloc] initWithFrame:container.contentView.bounds];
     espView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [container.contentView addSubview:espView];
     espView.userInteractionEnabled = YES;
-    // Маска disableUpdateMask ставится в init ESP_View по esp_screenshot_safe.
+    // Маска disableUpdateMask ставится в init StreamSurfaceView по ov_screenshot_safe.
     // Сбрасывать тут нельзя: иначе оверлей виден на скриншотах и в записи
     // при включённом Misc > Overlay.
 
 
 
-    self.window = [[HUDMainWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
+    self.window = [[OverlayWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
     [self.window setRootViewController:container];
 
     [self.window setWindowLevel:10000010.0];

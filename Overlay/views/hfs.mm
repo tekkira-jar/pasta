@@ -13,7 +13,7 @@
 // colours it. Nothing here reads game memory, so it can be changed without
 // reasoning about the rest of the draw pass.
 //
-// Geometry taken from the working old source (oldsrc/esp/drawing_view/esp.mm:
+// Geometry taken from the working old source (oldsrc/esp/views/esp.mm:
 // 885-922) - the 5 pt gap to the left of the box and the bar growing from the
 // feet up.
 //

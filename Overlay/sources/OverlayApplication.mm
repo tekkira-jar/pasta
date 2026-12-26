@@ -6,7 +6,7 @@
 // ================================================================================
 
 //
-//  HUDMainApplication.mm
+//  OverlayApplication.mm
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -21,13 +21,13 @@
 #import "pac_helper.h"
 #import "UIEventFetcher.h"
 #import "UIEventDispatcher.h"
-#import "HUDMainApplication.h"
+#import "OverlayApplication.h"
 #import "UIApplication+Private.h"
-#ifndef NOTIFY_DESTROY_HUD
-#define NOTIFY_DESTROY_HUD "dev.metaware.external.destroyHUD"
+#ifndef NOTIFY_DESTROY_OVERLAY
+#define NOTIFY_DESTROY_OVERLAY "dev.metaware.external.destroyOverlay"
 #endif
 
-@implementation HUDMainApplication
+@implementation OverlayApplication
 
 - (instancetype)init
 {
@@ -35,7 +35,7 @@
     {
         {
             int outToken;
-            notify_register_dispatch(NOTIFY_DESTROY_HUD, &outToken, dispatch_get_main_queue(), ^(int token) {
+            notify_register_dispatch(NOTIFY_DESTROY_OVERLAY, &outToken, dispatch_get_main_queue(), ^(int token) {
                 notify_cancel(token);
                 [self terminateWithSuccess];
             });

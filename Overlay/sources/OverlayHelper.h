@@ -6,7 +6,7 @@
 // ================================================================================
 
 //
-//  HUDHelper.h
+//  OverlayHelper.h
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -14,13 +14,13 @@
 
 #import <Foundation/Foundation.h>
 
-#ifndef NOTIFY_DESTROY_HUD
-#define NOTIFY_DESTROY_HUD "dev.metaware.external.destroyHUD"
+#ifndef NOTIFY_DESTROY_OVERLAY
+#define NOTIFY_DESTROY_OVERLAY "dev.metaware.external.destroyOverlay"
 #endif
 
-BOOL IsHUDEnabled(void);
-void SetHUDEnabled(BOOL isEnabled);
+BOOL IsOverlayEnabled(void);
+void SetOverlayEnabled(BOOL isEnabled);
 
 // Обёртки для переписанного tt.mm из pasta (Unload в Settings меню ESP).
-BOOL BGIsRunning(void);
-void BGSetRunning(BOOL isEnabled);
+BOOL OverlayIsRunning(void);
+void OverlaySetRunning(BOOL isEnabled);

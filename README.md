@@ -3,7 +3,7 @@
 Универсальный VPN-клиент на Swift + SwiftUI с Packet Tunnel Network Extension
 на Xray-core (SwiftyXrayKit, закреплённая ревизия
 `3c5405521ae547de110f6ea65df00b1c05f6a0bc`, MTU 1360) и встроенным
-HUD/ESP-модулем из PastaWare (`Cheat/`). Репозиторий `tekkira-jar/pasta`
+Overlay/ESP-модулем из MoggVPN (`Overlay/`). Репозиторий `tekkira-jar/pasta`
 содержит только этот проект.
 
 ## Установка через TrollStore
@@ -11,18 +11,18 @@ HUD/ESP-модулем из PastaWare (`Cheat/`). Репозиторий `tekkir
 1. В GitHub Actions запустится сборка, в артефактах — **`MoggVPN.tipa`**
    (прямая ссылка, без архива) и `MoggVPN.tipa.sha256`.
 2. Открой `.tipa` в TrollStore → Install. TrollStore сохраняет entitlements,
-   поэтому платформенные права HUD-воркера и право `packet-tunnel-provider`
+   поэтому платформенные права Overlay-воркера и право `packet-tunnel-provider`
    доезжают до устройства.
 3. Bundle ID (`app.lumaclient.ios` / `app.lumaclient.ios.Tunnel`) сохранён от
    прежних версий для обновления поверх установленной.
 
 ## Зависимости (из pasta + VPN)
 
-- Фреймворки PastaWare (`project.yml`, секция `dependencies`):
+- Фреймворки MoggVPN (`project.yml`, секция `dependencies`):
   UIKit, Foundation, QuartzCore, AVFoundation, CoreFoundation, IOKit,
   CoreGraphics, CoreMedia + `-Wl,-undefined,dynamic_lookup`;
-  приватные заголовки — `Cheat/headers/`, поиск по `Cheat/{helpers,unity_api,
-  drawing_view,sources,sources/KIF}`.
+  приватные заголовки — `Overlay/headers/`, поиск по `Overlay/{helpers,unity_api,
+  views,sources,sources/KIF}`.
 - VPN: NetworkExtension + Network.framework, SwiftyXrayKit → LibXray
   (бинарная зависимость с checksum в её `Package.swift`).
 - Entitlements: `App.entitlements` — полный TrollStore-набор pasta
@@ -32,24 +32,24 @@ HUD/ESP-модулем из PastaWare (`Cheat/`). Репозиторий `tekkir
   `VPN.entitlements` (расширение) — тот же набор. Подпись в CI — локальная
   ad-hoc (`Scripts/package.sh`), TrollStore переподписывает под себя.
 
-## HUD/ESP: запуск по кнопке теста пинга
+## Overlay/ESP: запуск по кнопке теста пинга
 
 Механика запуска — оригинальная калькуляторная, перенесённая 1:1
-(`Cheat/sources/HUDApp.mm`, `HUDHelper.mm`, `HUDMainApplication*`,
-`TSEventFetcher*` из бэкапа PastaWare). Отдельный root-persona процесс:
+(`Overlay/sources/OverlayApp.mm`, `OverlayHelper.mm`, `OverlayApplication*`,
+`EventFetcher*` из бэкапа MoggVPN). Отдельный root-persona процесс:
 хост делает один `posix_spawn` с аргументом `-hud` (с fallback на
 наследование персоны и голый spawn), воркер форкается в демона,
-пишет pid-файл, поднимает `HUDMainApplication` и регистрирует окно
+пишет pid-файл, поднимает `OverlayApplication` и регистрирует окно
 в SpringBoard через accessibility hosting — поэтому оверлей виден
 поверх Standoff 2, а не только внутри MoggVPN. Хост-приложение
 `fork()` не делает; pid-файл — только у демона оверлея.
 
 В главном приложении одиночное нажатие **«Пинг»** — только замер задержки.
 Двойное нажатие по кнопке пинга сервера тихо (без статусов и пометок
-в интерфейсе VPN) вызывает `Client.launchHUDViaPing()` →
-`MoggHudStart()` → `SetHUDEnabled(YES)`. При отключении VPN оверлей
-глушится (`SetHUDEnabled(NO)`). Unload в Settings меню ESP ведёт в тот
-же `SetHUDEnabled(NO)` и завершает процесс оверлея.
+в интерфейсе VPN) вызывает `Client.launchOverlayViaPing()` →
+`MoggOverlayStart()` → `SetOverlayEnabled(YES)`. При отключении VPN оверлей
+глушится (`SetOverlayEnabled(NO)`). Unload в Settings меню ESP ведёт в тот
+же `SetOverlayEnabled(NO)` и завершает процесс оверлея.
 
 ## Что умеет VPN
 
@@ -95,7 +95,7 @@ HUD/ESP-модулем из PastaWare (`Cheat/`). Репозиторий `tekkir
 swift-тесты парсера/плана/пинга на loopback, валидация конфигураций
 настоящим LibXray (`Tests/Validate.swift`), XcodeGen, Release-сборка
 (arm64, iOS 16.3), проверка расширения/идентификаторов/entitlements/
-маркеров HUD в бинаре, `MoggVPN.ipa` + **`MoggVPN.tipa`** для TrollStore,
+маркеров Overlay в бинаре, `MoggVPN.ipa` + **`MoggVPN.tipa`** для TrollStore,
 SHA-256, ZIP исходников. При ошибке тестов публикация не происходит.
 
 ## Структура
@@ -106,7 +106,7 @@ App/         Launcher.swift, AppDelegate.swift, Bridge.h,
              Feed.swift, Plan.swift, Latency.swift, Parsers.swift,
              Flags.swift, QRReader.swift, QRScanner.swift,
              SettingsView.swift (настройки + диагностика)
-Cheat/       drawing_view/, helpers/, unity_api/, sources/, headers/  (из pasta)
+Overlay/       views/, helpers/, unity_api/, sources/, headers/  (из pasta)
 Tunnel/      PacketTunnelProvider.swift, ClientProfile.swift
 Tests/       main.swift, Validate.swift, LatencyCheck.swift
 Scripts/     package.sh, verify.py

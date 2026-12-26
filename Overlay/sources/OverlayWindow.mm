@@ -5,15 +5,15 @@
 // ================================================================================
 
 //
-//  HUDMainWindow.mm
+//  OverlayWindow.mm
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
 //
 
-#import "HUDMainWindow.h"
+#import "OverlayWindow.h"
 
-@implementation HUDMainWindow
+@implementation OverlayWindow
 
 + (BOOL)_isSystemWindow { return YES; }
 - (BOOL)_isWindowServerHostingManaged { return NO; }
