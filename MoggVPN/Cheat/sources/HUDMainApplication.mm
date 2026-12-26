@@ -25,7 +25,7 @@
 #import "HUDHelper.h"
 #import "UIApplication+Private.h"
 
-@implementation HUDMainApplication
+@implementation BGMainApplication
 
 - (instancetype)init
 {

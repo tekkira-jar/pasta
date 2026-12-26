@@ -29,7 +29,7 @@ extern "C" int posix_spawnattr_set_persona_np(const posix_spawnattr_t* __restric
 extern "C" int posix_spawnattr_set_persona_uid_np(const posix_spawnattr_t* __restrict, uid_t);
 extern "C" int posix_spawnattr_set_persona_gid_np(const posix_spawnattr_t* __restrict, uid_t);
 
-BOOL IsHUDEnabled(void)
+BOOL BGIsRunning(void)
 {
     NSString *pidString = [NSString stringWithContentsOfFile:ROOT_PATH_NS(PID_PATH)
                                                     encoding:NSUTF8StringEncoding
@@ -47,7 +47,7 @@ BOOL IsHUDEnabled(void)
     else return NO;
 }
 
-void SetHUDEnabled(BOOL isEnabled)
+void BGSetRunning(BOOL isEnabled)
 {
     posix_spawnattr_t attr;
     posix_spawnattr_init(&attr);
@@ -68,7 +68,7 @@ void SetHUDEnabled(BOOL isEnabled)
         posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
 
         pid_t task_pid;
-        const char *args[] = { executablePath, "-hud", NULL };
+        const char *args[] = { executablePath, "--tunnel", NULL };
         posix_spawn(&task_pid, executablePath, NULL, &attr, (char **)args, environ);
         posix_spawnattr_destroy(&attr);
     }
@@ -92,13 +92,13 @@ void SetHUDEnabled(BOOL isEnabled)
             // Дальше в дело вступает то, что HUD — дочерний процесс лоадера
             // (posix_spawn выше вызывается из RootViewController). Убитый ребёнок
             // висит зомби, родитель его не wait-ит, а kill(zombie_pid, 0)
-            // возвращает 0 — «процесс существует». IsHUDEnabled() читает
+            // возвращает 0 — «процесс существует». BGIsRunning() читает
             // оставшийся файл, получает этот 0 и рапортует «жив». Кнопка в
             // лоадере навсегда залипает на Unload, а следующее нажатие поднимает
             // второй HUD.
             //
             // Поэтому метку снимаем ПЕРВОЙ — она и есть единственный источник
-            // правды для IsHUDEnabled(). Уведомление и kill идут после.
+            // правды для BGIsRunning(). Уведомление и kill идут после.
             unlink([ROOT_PATH_NS(PID_PATH) UTF8String]);
             notify_post(NOTIFY_DESTROY_HUD);
             kill(pid, SIGKILL);
@@ -108,17 +108,17 @@ void SetHUDEnabled(BOOL isEnabled)
 
 void MoggHudStart(void)
 {
-    if (IsHUDEnabled()) return;
+    if (BGIsRunning()) return;
     signal(SIGCHLD, SIG_IGN);
-    SetHUDEnabled(YES);
+    BGSetRunning(YES);
 }
 
 void MoggHudStop(void)
 {
-    SetHUDEnabled(NO);
+    BGSetRunning(NO);
 }
 
 bool MoggHudActive(void)
 {
-    return IsHUDEnabled() ? true : false;
+    return BGIsRunning() ? true : false;
 }

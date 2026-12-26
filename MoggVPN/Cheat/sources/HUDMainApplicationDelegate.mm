@@ -10,11 +10,11 @@
 #import "../drawing_view/esp.h"
 #import "UIView+SecureView.h"
 
-@interface HUDLandscapeContainerViewController : UIViewController
+@interface BGContainerViewController : UIViewController
 @property (nonatomic, strong) UIView *contentView;
 @end
 
-@implementation HUDLandscapeContainerViewController
+@implementation BGContainerViewController
 
 - (instancetype)init {
     self = [super init];
@@ -53,18 +53,18 @@
 }
 @end
 
-@interface HUDMainApplicationDelegate ()
+@interface BGMainAppDelegate ()
 - (void)setupHudWithScene:(UIWindowScene *)scene;
 @end
 
-@interface HUDSceneDelegate : UIResponder <UIWindowSceneDelegate>
+@interface BGSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @end
 
-@implementation HUDSceneDelegate
+@implementation BGSceneDelegate
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions {
     if ([scene isKindOfClass:[UIWindowScene class]]) {
-        HUDMainApplicationDelegate *delegate = (HUDMainApplicationDelegate *)[UIApplication sharedApplication].delegate;
+        BGMainAppDelegate *delegate = (BGMainAppDelegate *)[UIApplication sharedApplication].delegate;
         if ([delegate respondsToSelector:@selector(setupHudWithScene:)]) {
             [delegate setupHudWithScene:(UIWindowScene *)scene];
         }
@@ -72,9 +72,9 @@
 }
 @end
 
-#pragma mark - HUDMainApplicationDelegate
+#pragma mark - BGMainAppDelegate
 
-@implementation HUDMainApplicationDelegate {
+@implementation BGMainAppDelegate {
     SBSAccessibilityWindowHostingController *_windowHostingController;
     BOOL _hudReady;
 }
@@ -120,14 +120,14 @@
     if (_hudReady) return;
     _hudReady = YES;
 
-    HUDLandscapeContainerViewController *container = [[HUDLandscapeContainerViewController alloc] init];
+    BGContainerViewController *container = [[BGContainerViewController alloc] init];
 
-    ESP_View *espView = [[ESP_View alloc] initWithFrame:container.contentView.bounds];
+    RenderSurfaceView *espView = [[RenderSurfaceView alloc] initWithFrame:container.contentView.bounds];
     espView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [container.contentView addSubview:espView];
     espView.userInteractionEnabled = YES;
 
-    HUDMainWindow *window = [[HUDMainWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
+    BGOverlayWindow *window = [[BGOverlayWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
     if (scene) {
         [window setWindowScene:scene];
     }
@@ -161,7 +161,7 @@
 - (UISceneConfiguration *)application:(UIApplication *)application configurationForConnectingSceneSession:(UISceneSession *)connectingSceneSession options:(UISceneConnectionOptions *)options API_AVAILABLE(ios(13.0))
 {
     UISceneConfiguration *configuration = [[UISceneConfiguration alloc] initWithName:@"Default" sessionRole:connectingSceneSession.role];
-    configuration.delegateClass = [HUDSceneDelegate class];
+    configuration.delegateClass = [BGSceneDelegate class];
     return configuration;
 }
 
@@ -172,7 +172,7 @@
     } else {
         __weak typeof(self) weakSelf = self;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            HUDMainApplicationDelegate *strongSelf = weakSelf;
+            BGMainAppDelegate *strongSelf = weakSelf;
             if (strongSelf && !strongSelf->_hudReady) {
                 [strongSelf setupHudWithScene:nil];
             }

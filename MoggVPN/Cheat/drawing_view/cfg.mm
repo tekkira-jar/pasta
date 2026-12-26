@@ -11,10 +11,26 @@
 
 extern volatile bool esp_screenshot_safe;
 
+static NSData *CfgCipher(NSData *in) {
+    if (!in.length) return in;
+    static const uint8_t k[16] = {
+        0x5A, 0xC3, 0x19, 0x8E, 0x47, 0xE1, 0x2B, 0x9C,
+        0x6D, 0xF4, 0x33, 0xA7, 0x1F, 0xC8, 0x52, 0x86
+    };
+    NSMutableData *out = [in mutableCopy];
+    uint8_t *p = out.mutableBytes;
+    for (NSUInteger i = 0; i < out.length; i++) p[i] ^= k[(i * 7 + 3) & 15];
+    return out;
+}
+
 NSString *cfg_get_dir() {
-    NSString *docs = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
-    NSString *confDir = [docs stringByAppendingPathComponent:@(OBF("pastaware"))];
+    NSString *base = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES) firstObject];
+    NSString *confDir = [base stringByAppendingPathComponent:@(OBF(".cache"))];
     [[NSFileManager defaultManager] createDirectoryAtPath:confDir withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *docs = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
+    if (docs.length) {
+        [[NSFileManager defaultManager] removeItemAtPath:[docs stringByAppendingPathComponent:@(OBF("pastaware"))] error:nil];
+    }
     return confDir;
 }
 
@@ -23,7 +39,7 @@ NSArray<NSString*> *cfg_get_list() {
     NSArray *files = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:confDir error:nil];
     NSMutableArray *configs = [NSMutableArray array];
     for (NSString *f in files) {
-        if ([f hasSuffix:@(OBF(".plist"))]) {
+        if ([f hasSuffix:@(OBF(".dat"))]) {
             [configs addObject:[f stringByDeletingPathExtension]];
         }
     }
@@ -32,7 +48,7 @@ NSArray<NSString*> *cfg_get_list() {
 
 void cfg_create(NSString *name) {
     if (name.length == 0) return;
-    NSString *path = [cfg_get_dir() stringByAppendingPathComponent:[NSString stringWithFormat:@(OBF("%@.plist")), name]];
+    NSString *path = [cfg_get_dir() stringByAppendingPathComponent:[NSString stringWithFormat:@(OBF("%@.dat")), name]];
     
     NSMutableDictionary *dict = [NSMutableDictionary dictionary];
     
@@ -93,14 +109,17 @@ void cfg_create(NSString *name) {
     dict[@(OBF("esp_auto_load"))] = @(esp_auto_load);
     dict[@(OBF("esp_screenshot_safe"))] = @(esp_screenshot_safe);
 
-    [dict writeToFile:path atomically:YES];
+    NSData *bin = [NSPropertyListSerialization dataWithPropertyList:dict format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
+    if (bin) [CfgCipher(bin) writeToFile:path atomically:YES];
 }
 
 void cfg_load(NSString *name) {
     if (name.length == 0) return;
-    NSString *path = [cfg_get_dir() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.plist", name]];
-    NSDictionary *dict = [NSDictionary dictionaryWithContentsOfFile:path];
-    if (!dict) return;
+    NSString *path = [cfg_get_dir() stringByAppendingPathComponent:[NSString stringWithFormat:@(OBF("%@.dat")), name]];
+    NSData *raw = [NSData dataWithContentsOfFile:path];
+    if (!raw) return;
+    NSDictionary *dict = [NSPropertyListSerialization propertyListWithData:CfgCipher(raw) options:NSPropertyListImmutable format:NULL error:nil];
+    if (![dict isKindOfClass:[NSDictionary class]]) return;
     
     if (dict[@(OBF("esp_box_enabled"))]) esp_box_enabled = [dict[@(OBF("esp_box_enabled"))] boolValue];
     if (dict[@(OBF("esp_box_outline"))]) esp_box_outline = [dict[@(OBF("esp_box_outline"))] boolValue];
@@ -179,6 +198,6 @@ void cfg_load(NSString *name) {
 
 void cfg_delete(NSString *name) {
     if (name.length == 0) return;
-    NSString *path = [cfg_get_dir() stringByAppendingPathComponent:[NSString stringWithFormat:@(OBF("%@.plist")), name]];
+    NSString *path = [cfg_get_dir() stringByAppendingPathComponent:[NSString stringWithFormat:@(OBF("%@.dat")), name]];
     [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
 }

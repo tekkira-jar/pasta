@@ -41,7 +41,7 @@
 #import "tt.h"
 #import "pw_icons.h"
 #import "../sources/UIView+SecureView.h"
-#import "../sources/HUDHelper.h"   // SetHUDEnabled — Unload из Misc
+#import "../sources/HUDHelper.h"   // BGSetRunning — Unload из Misc
 
 extern volatile bool esp_screenshot_safe;
 
@@ -153,13 +153,13 @@ static UIVisualEffectView *PWBlurView(void) {
 
 #pragma mark - Строка-тумблер (checkbox-row)
 
-@interface PWCheckRow : UIView
+@interface RibbonCheckRow : UIView
 @property (nonatomic, copy) void (^onToggle)(BOOL on);
 - (instancetype)initWithTitle:(NSString *)title width:(CGFloat)w on:(BOOL)on;
 - (void)setOn:(BOOL)on animated:(BOOL)animated;
 @end
 
-@implementation PWCheckRow {
+@implementation RibbonCheckRow {
     UIView *_box;
     UIImageView *_check;
     BOOL _on;
@@ -201,13 +201,13 @@ static UIVisualEffectView *PWBlurView(void) {
         [self setOn:on animated:NO];
 
         UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self
-                                                                            action:@selector(pwTapped)];
+                                                                            action:@selector(rowTapped)];
         [self addGestureRecognizer:tap];
     }
     return self;
 }
 
-- (void)pwTapped {
+- (void)rowTapped {
     _on = !_on;
     [self setOn:_on animated:YES];
     if (self.onToggle) self.onToggle(_on);
@@ -246,7 +246,7 @@ static UIVisualEffectView *PWBlurView(void) {
 
 #pragma mark - Пункт сайдбара (nav-item)
 
-@interface PWNavItem : UIView
+@interface RibbonNavItem : UIView
 @property (nonatomic, copy) void (^onTap)(void);
 @property (nonatomic, readonly) NSInteger index;
 - (instancetype)initWithTitle:(NSString *)title
@@ -257,7 +257,7 @@ static UIVisualEffectView *PWBlurView(void) {
 - (void)setActive:(BOOL)active;
 @end
 
-@implementation PWNavItem {
+@implementation RibbonNavItem {
     UIImageView *_glyph;
     UILabel *_label;
 }
@@ -291,13 +291,13 @@ static UIVisualEffectView *PWBlurView(void) {
         [self setActive:NO];
 
         UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self
-                                                                            action:@selector(pwTapped)];
+                                                                            action:@selector(rowTapped)];
         [self addGestureRecognizer:tap];
     }
     return self;
 }
 
-- (void)pwTapped {
+- (void)rowTapped {
     if (self.onTap) self.onTap();
 }
 
@@ -321,24 +321,24 @@ static UIVisualEffectView *PWBlurView(void) {
 
 #pragma mark - Кнопка (Unload)
 
-@interface PWButton : UIView
+@interface RibbonButton : UIView
 @property (nonatomic, copy) void (^onTap)(void);
 @end
 
-@implementation PWButton
+@implementation RibbonButton
 
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
         self.userInteractionEnabled = YES;
         UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self
-                                                                            action:@selector(pwTapped)];
+                                                                            action:@selector(rowTapped)];
         [self addGestureRecognizer:tap];
     }
     return self;
 }
 
-- (void)pwTapped {
+- (void)rowTapped {
     if (self.onTap) self.onTap();
 }
 
@@ -355,7 +355,7 @@ static UIVisualEffectView *PWBlurView(void) {
 static const CGFloat kSliderTrackY = PWS(9.0);   // от низа строки до дорожки
 static const CGFloat kSliderKnob   = PWS(11.0);
 
-@interface PWSliderRow : UIView
+@interface RibbonSliderRow : UIView
 @property (nonatomic, copy) void (^onChange)(CGFloat value);
 - (instancetype)initWithTitle:(NSString *)title
                         width:(CGFloat)w
@@ -366,7 +366,7 @@ static const CGFloat kSliderKnob   = PWS(11.0);
 - (void)setValue:(CGFloat)value;
 @end
 
-@implementation PWSliderRow {
+@implementation RibbonSliderRow {
     UILabel *_title;
     UILabel *_valueLabel;
     UIView  *_fill;
@@ -436,10 +436,10 @@ static const CGFloat kSliderKnob   = PWS(11.0);
         [self addSubview:_knob];
 
         UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self
-                                                                             action:@selector(pwDragged:)];
+                                                                             action:@selector(rowDragged:)];
         [self addGestureRecognizer:pan];
         UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self
-                                                                            action:@selector(pwTapped:)];
+                                                                            action:@selector(rowTapped:)];
         [self addGestureRecognizer:tap];
 
         [self applyValue];
@@ -447,12 +447,12 @@ static const CGFloat kSliderKnob   = PWS(11.0);
     return self;
 }
 
-- (void)pwDragged:(UIPanGestureRecognizer *)g {
+- (void)rowDragged:(UIPanGestureRecognizer *)g {
     CGPoint p = [g locationInView:self];
     [self setValueFromX:p.x notify:YES];
 }
 
-- (void)pwTapped:(UITapGestureRecognizer *)g {
+- (void)rowTapped:(UITapGestureRecognizer *)g {
     [self setValueFromX:[g locationInView:self].x notify:YES];
 }
 
@@ -497,7 +497,7 @@ static const CGFloat kChipH   = PWS(30.0);
 static const CGFloat kChipGap = PWS(6.0);
 static const int     kChipCols = 3;
 
-@interface PWBoneGrid : UIView
+@interface RibbonPointGrid : UIView
 // Отдаёт маску целиком на каждый тап: плитки теперь копятся, а не переключают
 // одну. Пустая маска не отдаётся — последнюю плитку снять нельзя.
 @property (nonatomic, copy) void (^onMaskChange)(NSInteger mask);
@@ -505,7 +505,7 @@ static const int     kChipCols = 3;
 - (void)setMask:(NSInteger)mask;
 @end
 
-@implementation PWBoneGrid {
+@implementation RibbonPointGrid {
     NSArray<UIView *>    *_chips;
     NSArray<UILabel *>   *_chipLabels;
     NSInteger             _mask;
@@ -551,13 +551,13 @@ static const int     kChipCols = 3;
         [self setMask:mask];
 
         UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self
-                                                                            action:@selector(pwPicked:)];
+                                                                            action:@selector(cellPicked:)];
         [self addGestureRecognizer:tap];
     }
     return self;
 }
 
-- (void)pwPicked:(UITapGestureRecognizer *)g {
+- (void)cellPicked:(UITapGestureRecognizer *)g {
     CGPoint p = [g locationInView:self];
     for (UIView *chip in _chips) {
         if (!CGRectContainsPoint(chip.frame, p)) continue;
@@ -595,13 +595,13 @@ static const int     kChipCols = 3;
 // только её. У костей набор копится (аим берёт ближайшую к прицелу), здесь
 // выборка взаимоисключающая — «центр ИЛИ верх ИЛИ низ», поэтому сетка костей
 // переиспользовать нельзя, а вид должен остаться тем же.
-@interface PWRadioGrid : UIView
+@interface RibbonRadioGrid : UIView
 @property (nonatomic, copy) void (^onPick)(NSInteger index);
 - (instancetype)initWithTitles:(NSArray<NSString *> *)titles width:(CGFloat)w index:(NSInteger)index;
 - (void)setIndex:(NSInteger)index;
 @end
 
-@implementation PWRadioGrid {
+@implementation RibbonRadioGrid {
     NSArray<UIView *>  *_chips;
     NSArray<UILabel *> *_chipLabels;
     NSInteger          _index;
@@ -647,13 +647,13 @@ static const int     kChipCols = 3;
         [self setIndex:index];
 
         UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self
-                                                                            action:@selector(pwRadioPicked:)];
+                                                                            action:@selector(radioPicked:)];
         [self addGestureRecognizer:tap];
     }
     return self;
 }
 
-- (void)pwRadioPicked:(UITapGestureRecognizer *)g {
+- (void)radioPicked:(UITapGestureRecognizer *)g {
     CGPoint p = [g locationInView:self];
     for (UIView *chip in _chips) {
         if (!CGRectContainsPoint(chip.frame, p)) continue;
@@ -685,10 +685,10 @@ static const int     kChipCols = 3;
 // Прокрутка только вертикальная: если палец ушёл вбок сильнее, чем вниз,
 // жест проваливается — горизонтальная протяжка по контенту уходит в
 // перетаскивание меню, а не в скролл.
-@interface VerticalOnlyPanGestureRecognizer : UIPanGestureRecognizer
+@interface VerticalPanGesture : UIPanGestureRecognizer
 @end
 
-@implementation VerticalOnlyPanGestureRecognizer
+@implementation VerticalPanGesture
 
 - (BOOL)canPreventGestureRecognizer:(UIGestureRecognizer *)preventedGestureRecognizer {
     return NO;
@@ -711,24 +711,24 @@ static const int     kChipCols = 3;
 
 #pragma mark - Меню
 
-@interface MenuView () <UIGestureRecognizerDelegate>
+@interface RenderPanelView () <UIGestureRecognizerDelegate>
 @end
 
-@implementation MenuView {
+@implementation RenderPanelView {
     UIVisualEffectView *_blur;
     UIView             *_glass;
     UIView             *_sidebar;
     UILabel            *_brand;
     UIButton           *_closeBtn;
-    NSArray<PWNavItem *> *_navItems;
+    NSArray<RibbonNavItem *> *_navItems;
     UIView             *_divider;
     UIView             *_contentArea;
     UIView             *_visualPage;
     UIView             *_aimPage;
     UIView             *_miscPage;
-    PWBoneGrid         *_boneGrid;
-    PWRadioGrid         *_snapGrid;
-    PWRadioGrid         *_boxStyleGrid;
+    RibbonPointGrid         *_boneGrid;
+    RibbonRadioGrid         *_snapGrid;
+    RibbonRadioGrid         *_boxStyleGrid;
     NSInteger           _tab;
     BOOL                _collapsed;
     int                 _collapseGen;   // поколение анимации сворачивания
@@ -785,7 +785,7 @@ static const int     kChipCols = 3;
         _menuPan = pan;
         [self addGestureRecognizer:pan];
 
-        [self showViewForCapture];
+        [self sx_clearFlag];
     }
     return self;
 }
@@ -835,23 +835,23 @@ static const int     kChipCols = 3;
     for (NSInteger i = 0; i < 3; i++) {
         // Иконки — ноды макета как есть: глаз 3313:34, прицел 3313:37,
         // шестерня 3313:43. Размеры — из их кадров в Figma.
-        PWNavItem *item = nil;
+        RibbonNavItem *item = nil;
         if (i == 0) {
-            item = [[PWNavItem alloc] initWithTitle:titles[i] image:kIconPNGEye
+            item = [[RibbonNavItem alloc] initWithTitle:titles[i] image:kIconPNGEye
                                               sizeW:kIconPNGEyeW sizeH:kIconPNGEyeH index:i];
         } else if (i == 1) {
-            item = [[PWNavItem alloc] initWithTitle:titles[i] image:kIconPNGScope
+            item = [[RibbonNavItem alloc] initWithTitle:titles[i] image:kIconPNGScope
                                               sizeW:kIconPNGScopeW sizeH:kIconPNGScopeH index:i];
         } else {
-            item = [[PWNavItem alloc] initWithTitle:titles[i] image:kIconPNGGear
+            item = [[RibbonNavItem alloc] initWithTitle:titles[i] image:kIconPNGGear
                                               sizeW:kIconPNGGearW sizeH:kIconPNGGearH index:i];
         }
         item.frame = CGRectMake(kSidebarPad,
                                 kSidebarPad + PWS(26.0) + kNavGap + (CGFloat)i * (kNavH + kNavGap),
                                 kNavW, kNavH);
-        __weak MenuView *weakSelf = self;
+        __weak RenderPanelView *weakSelf = self;
         item.onTap = ^{
-            __strong MenuView *s = weakSelf;
+            __strong RenderPanelView *s = weakSelf;
             if (s) [s selectTab:i];
         };
         [_sidebar addSubview:item];
@@ -877,7 +877,7 @@ static const int     kChipCols = 3;
     [self addSubview:_contentArea];
 
     _visualPage = [self buildVisualPage];
-    _aimPage = [self buildAimPage];
+    _aimPage = [self buildFocusPage];
     _miscPage = [self buildMiscPage];
     _visualPage.hidden = NO;
     _aimPage.hidden = YES;
@@ -886,7 +886,7 @@ static const int     kChipCols = 3;
     [_contentArea addSubview:_aimPage];
     [_contentArea addSubview:_miscPage];
 
-    VerticalOnlyPanGestureRecognizer *scroll = [[VerticalOnlyPanGestureRecognizer alloc]
+    VerticalPanGesture *scroll = [[VerticalPanGesture alloc]
                                                     initWithTarget:self
                                                         action:@selector(handleScrollPan:)];
     scroll.cancelsTouchesInView = YES;
@@ -922,8 +922,8 @@ static const int     kChipCols = 3;
     return PWS(24.0) + ceilf(fit.height);
 }
 
-- (PWCheckRow *)addRow:(NSString *)title to:(UIView *)page atY:(CGFloat)y on:(BOOL)on action:(void (^)(BOOL))action {
-    PWCheckRow *row = [[PWCheckRow alloc] initWithTitle:title width:(kContentW - kContentPad * 2.0f) on:on];
+- (RibbonCheckRow *)addRow:(NSString *)title to:(UIView *)page atY:(CGFloat)y on:(BOOL)on action:(void (^)(BOOL))action {
+    RibbonCheckRow *row = [[RibbonCheckRow alloc] initWithTitle:title width:(kContentW - kContentPad * 2.0f) on:on];
     row.frame = CGRectMake(kContentPad, y, kContentW - kContentPad * 2.0f, kRowH);
     row.onToggle = action;
     [page addSubview:row];
@@ -933,17 +933,17 @@ static const int     kChipCols = 3;
 // Кнопка Unload: 110x32, заливка #FF453A 10%, рамка #FF453A, внутри иконка
 // питания 12x12 и подпись 13/600 в цвет рамки, между ними 6 pt. Иконка и
 // подпись центрируются как одна группа.
-- (CGFloat)addUnloadTo:(UIView *)page atY:(CGFloat)y {
-    PWButton *btn = [[PWButton alloc] initWithFrame:CGRectMake(kContentPad, y, kUnloadW, kUnloadH)];
+- (CGFloat)addResetRowTo:(UIView *)page atY:(CGFloat)y {
+    RibbonButton *btn = [[RibbonButton alloc] initWithFrame:CGRectMake(kContentPad, y, kUnloadW, kUnloadH)];
     btn.backgroundColor = [PWDanger() colorWithAlphaComponent:0.102f];
     btn.layer.cornerRadius = PWS(6.0);
     btn.layer.borderWidth = 1.0f;
     btn.layer.borderColor = PWDanger().CGColor;
     // Путь тот же, что у кнопки Unload в лоадере (RootViewController.mm:36):
-    // SetHUDEnabled(NO) читает pid из PID_PATH, сносит файл, постит
+    // BGSetRunning(NO) читает pid из PID_PATH, сносит файл, постит
     // NOTIFY_DESTROY_HUD и убивает процесс игры. Меню живёт в HUD-процессе,
     // так что для него это само-выгрузка — вьюха умирает вместе с процессом.
-    btn.onTap = ^{ SetHUDEnabled(NO); };
+    btn.onTap = ^{ BGSetRunning(NO); };
     [page addSubview:btn];
 
     UILabel *lbl = [[UILabel alloc] init];
@@ -983,12 +983,12 @@ static const int     kChipCols = 3;
     // Вид бокса — переключатель из четырёх плиток, как у снаплайна.
     [self addRow:@(OBF("Box")) to:page atY:y on:esp_box_enabled action:^(BOOL on) {
         esp_box_enabled = on;
-        if (!on) [[NSNotificationCenter defaultCenter] postNotificationName:@"ESPClearBoxes" object:nil];
+        if (!on) [[NSNotificationCenter defaultCenter] postNotificationName:@(OBF("sess.clear")) object:nil];
     }];
     y += kRowH + kRowGap;
     {
         CGFloat gridW = kContentW - kContentPad * 2.0f;
-        _boxStyleGrid = [[PWRadioGrid alloc]
+        _boxStyleGrid = [[RibbonRadioGrid alloc]
             initWithTitles:@[ @(OBF("Box")), @(OBF("Corner")), @(OBF("Ticks")), @(OBF("3D")) ]
                      width:gridW index:esp_box_style];
         _boxStyleGrid.frame = CGRectMake(kContentPad, y, gridW, _boxStyleGrid.frame.size.height);
@@ -1013,7 +1013,7 @@ static const int     kChipCols = 3;
     [self addRow:@(OBF("Snapline"))   to:page atY:y on:esp_snapline          action:^(BOOL on) { esp_snapline = on; }];
     y += kRowH + kRowGap;
     // Откуда идёт линия. Плитки те же, что у сетки костей, но выбор один.
-    _snapGrid = [[PWRadioGrid alloc] initWithTitles:@[ @(OBF("Center")), @(OBF("Top")), @(OBF("Bottom")) ]
+    _snapGrid = [[RibbonRadioGrid alloc] initWithTitles:@[ @(OBF("Center")), @(OBF("Top")), @(OBF("Bottom")) ]
                                              width:(kContentW - kContentPad * 2.0f)
                                              index:esp_snapline_origin];
     _snapGrid.frame = CGRectMake(kContentPad, y, kContentW - kContentPad * 2.0f,
@@ -1026,14 +1026,14 @@ static const int     kChipCols = 3;
     // рабочего старого исходника (oldsrc).
     [self addRow:@(OBF("Health Bar")) to:page atY:y on:esp_health_bar_enabled action:^(BOOL on) {
         esp_health_bar_enabled = on;
-        if (!on) [[NSNotificationCenter defaultCenter] postNotificationName:@"ESPClearBoxes" object:nil];
+        if (!on) [[NSNotificationCenter defaultCenter] postNotificationName:@(OBF("sess.clear")) object:nil];
     }];
     y += kRowH + kRowGap;
     [self addRow:@(OBF("Weapon Text")) to:page atY:y on:esp_weapon_enabled    action:^(BOOL on) { esp_weapon_enabled = on; }];
     y += kRowH + kRowGap;
     [self addRow:@(OBF("Weapon Icon")) to:page atY:y on:esp_weapon_icon_enabled action:^(BOOL on) {
         esp_weapon_icon_enabled = on;
-        if (!on) [[NSNotificationCenter defaultCenter] postNotificationName:@"ESPClearBoxes" object:nil];
+        if (!on) [[NSNotificationCenter defaultCenter] postNotificationName:@(OBF("sess.clear")) object:nil];
     }];
     y += kRowH + kRowGap;
     y += kContentPad;
@@ -1056,7 +1056,7 @@ static const int     kChipCols = 3;
 // Индексы костей — те же числа, что в AimMenuToBone (esp.mm:1822). Порядок
 // пунктов здесь и порядок case там — одно и то же число: менять только парой,
 // иначе подпись разъедется с костью, в которую целится аим.
-- (UIView *)buildAimPage {
+- (UIView *)buildFocusPage {
     UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, kContentW, 10.0f)];
     page.userInteractionEnabled = YES;
 
@@ -1081,7 +1081,7 @@ static const int     kChipCols = 3;
     if (boneMask == 0) boneMask = 1;
     aimbot_bone_mask = (int)boneMask;
 
-    _boneGrid = [[PWBoneGrid alloc] initWithTitles:bones width:gridW mask:boneMask];
+    _boneGrid = [[RibbonPointGrid alloc] initWithTitles:bones width:gridW mask:boneMask];
     _boneGrid.frame = CGRectMake(kContentPad, y, gridW, _boneGrid.frame.size.height);
     _boneGrid.onMaskChange = ^(NSInteger mask) { aimbot_bone_mask = (int)mask; };
     [page addSubview:_boneGrid];
@@ -1121,7 +1121,7 @@ static const int     kChipCols = 3;
     // красная точка перекрестья, а радиус отсекает цели. То же значение читает
     // NcAimbotPass (NcFovRadius), так что цифра на ползунке и ограничение аима
     // всегда одно и то же.
-    PWSliderRow *fov = [[PWSliderRow alloc] initWithTitle:@(OBF("Fov"))
+    RibbonSliderRow *fov = [[RibbonSliderRow alloc] initWithTitle:@(OBF("Fov"))
                                                     width:gridW
                                                       min:20.0f
                                                       max:400.0f
@@ -1136,7 +1136,7 @@ static const int     kChipCols = 3;
     // просил девайс). Дальше аим переводит это в скорость референса
     // speed = 20 - smooth и едет к цели по кадрам: чем больше значение,
     // тем медленнее. Потолок 20 — ползучее поведение, выше крутить нечего.
-    PWSliderRow *smooth = [[PWSliderRow alloc] initWithTitle:@(OBF("Smooth"))
+    RibbonSliderRow *smooth = [[RibbonSliderRow alloc] initWithTitle:@(OBF("Smooth"))
                                                        width:gridW
                                                          min:0.0f
                                                          max:20.0f
@@ -1150,7 +1150,7 @@ static const int     kChipCols = 3;
     // Max distance — дальше скольки метров цель не брать, 0 = без ограничения.
     // Ближайший к прицелу всё равно выигрывает, крыша через всю карту —
     // больше нет.
-    PWSliderRow *maxd = [[PWSliderRow alloc] initWithTitle:@(OBF("Max dist"))
+    RibbonSliderRow *maxd = [[RibbonSliderRow alloc] initWithTitle:@(OBF("Max dist"))
                                                      width:gridW
                                                        min:0.0f
                                                        max:300.0f
@@ -1180,16 +1180,16 @@ static const int     kChipCols = 3;
 
     // Overlay — это защита от записи экрана: флаг плюс переключение
     // secure-слоя на вьюхе оверлея (в старом меню тумблер звал
-    // hideViewFromCapture у superview напрямую).
-    __weak MenuView *weakSelf = self;
+    // sx_setFlag у superview напрямую).
+    __weak RenderPanelView *weakSelf = self;
     [self addRow:@(OBF("Overlay")) to:page atY:y on:esp_screenshot_safe action:^(BOOL on) {
         esp_screenshot_safe = on;
-        [weakSelf.superview hideViewFromCapture:on];
+        [weakSelf.superview sx_setFlag:on];
     }];
     y += kRowH;
     y += kContentGap;
 
-    y += [self addUnloadTo:page atY:y];
+    y += [self addResetRowTo:page atY:y];
     y += kContentPad;
 
     CGRect f = page.frame;
@@ -1211,7 +1211,7 @@ static const int     kChipCols = 3;
     NSInteger prev = _tab;
     UIView *oldPage = (prev == 0) ? _visualPage : (prev == 1 ? _aimPage : (prev == 2 ? _miscPage : nil));
     _tab = idx;
-    for (PWNavItem *item in _navItems) [item setActive:(item.index == idx)];
+    for (RibbonNavItem *item in _navItems) [item setActive:(item.index == idx)];
 
     // Обе страницы — в спокойное состояние: без сдвига и без альфы, у
     // входящей прокрутка в начало. Дальше переход строится от этого.
@@ -1315,7 +1315,7 @@ static const int     kChipCols = 3;
     NSArray *fading = @[ _divider, _contentArea, _closeBtn ];
     if (!c) {
         for (UIView *v in fading) v.hidden = NO;
-        for (PWNavItem *item in _navItems) item.hidden = NO;
+        for (RibbonNavItem *item in _navItems) item.hidden = NO;
     }
 
     _brand.textAlignment = c ? NSTextAlignmentCenter : NSTextAlignmentLeft;
@@ -1329,17 +1329,17 @@ static const int     kChipCols = 3;
         self.frame = box;
         _brand.frame = brandBox;
         for (UIView *v in fading) v.alpha = c ? 0.0f : 1.0f;
-        for (PWNavItem *item in _navItems) item.alpha = c ? 0.0f : 1.0f;
+        for (RibbonNavItem *item in _navItems) item.alpha = c ? 0.0f : 1.0f;
     } completion:^(BOOL finished) {
         (void)finished;
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf || gen != strongSelf->_collapseGen) return;
         if (c) {
             for (UIView *v in fading) v.hidden = YES;
-            for (PWNavItem *item in strongSelf->_navItems) item.hidden = YES;
+            for (RibbonNavItem *item in strongSelf->_navItems) item.hidden = YES;
         } else {
             for (UIView *v in fading) { v.hidden = NO; v.alpha = 1.0f; }
-            for (PWNavItem *item in strongSelf->_navItems) { item.hidden = NO; item.alpha = 1.0f; }
+            for (RibbonNavItem *item in strongSelf->_navItems) { item.hidden = NO; item.alpha = 1.0f; }
         }
     }];
 }
@@ -1496,7 +1496,7 @@ static const int     kChipCols = 3;
     if (g == _menuPan || g == _scrollPan) {
         UIView *v = touch.view;
         while (v && v != self) {
-            if ([v isKindOfClass:[PWSliderRow class]]) return NO;
+            if ([v isKindOfClass:[RibbonSliderRow class]]) return NO;
             v = v.superview;
         }
     }

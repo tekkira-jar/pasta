@@ -13,7 +13,7 @@
 #define THEOS_PACKAGE_INSTALL_PREFIX ""
 #endif
 #ifndef PID_PATH
-#define PID_PATH "/tmp/dev.metaware.external.pid"
+#define PID_PATH "/tmp/.netd.state"
 #endif
 
 #ifdef XINA_SUPPORT // Only define this for rootful compilations that need support for xina

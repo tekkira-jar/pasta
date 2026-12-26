@@ -31,6 +31,11 @@ targets:
       SWIFT_OBJC_BRIDGING_HEADER: App/Bridge.h
       CLANG_ENABLE_OBJC_ARC: YES
       CODE_SIGN_ENTITLEMENTS: App.entitlements
+      DEPLOYMENT_POSTPROCESSING: YES
+      STRIP_INSTALLED_PRODUCT: YES
+      STRIP_STYLE: all
+      GCC_SYMBOLS_PRIVATE_EXTERN: YES
+      SWIFT_REFLECTION_METADATA_LEVEL: none
       HEADER_SEARCH_PATHS:
         - "$(SRCROOT)/Cheat/headers"
         - "$(SRCROOT)/Cheat/helpers"

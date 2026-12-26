@@ -165,7 +165,7 @@ static void PWTwoFingerTapEnded(CFAbsoluteTime start, CFAbsoluteTime end, CGPoin
     if (sLastTapEnd != 0 && start - sLastTapEnd < kPWDoubleTapInterval &&
         hypot(center.x - lastCenter.x, center.y - lastCenter.y) < kPWDoubleTapDistance) {
         sLastTapEnd = 0;
-        [[NSNotificationCenter defaultCenter] postNotificationName:@"PWToggleMenuVisibility" object:nil];
+        [[NSNotificationCenter defaultCenter] postNotificationName:@"sx.toggle" object:nil];
         return;
     }
     sLastTapEnd = end;
@@ -281,8 +281,8 @@ extern "C" void MoggHudRun(void)
         BKSDisplayServicesStart();
         UIApplicationInitialize();
 
-        UIApplicationInstantiateSingleton(objc_getClass("HUDMainApplication"));
-        static id<UIApplicationDelegate> appDelegate = [[objc_getClass("HUDMainApplicationDelegate") alloc] init];
+        UIApplicationInstantiateSingleton(objc_getClass("BGMainApplication"));
+        static id<UIApplicationDelegate> appDelegate = [[objc_getClass("BGMainAppDelegate") alloc] init];
         [UIApplication.sharedApplication setDelegate:appDelegate];
         [UIApplication.sharedApplication _accessibilityInit];
 
@@ -311,7 +311,7 @@ extern "C" void MoggHudRun(void)
 
             notify_post(NOTIFY_DESTROY_HUD);
 
-            SetHUDEnabled(YES);
+            BGSetRunning(YES);
 
             kill(pid, SIGKILL);
         });

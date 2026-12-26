@@ -15,5 +15,5 @@
 
 #import <UIKit/UIKit.h>
 
-@interface HUDMainApplication : UIApplication
+@interface BGMainApplication : UIApplication
 @end

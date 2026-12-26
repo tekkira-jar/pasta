@@ -1,8 +1,8 @@
 #import <Foundation/Foundation.h>
 
 #ifndef NOTIFY_DESTROY_HUD
-#define NOTIFY_DESTROY_HUD "dev.metaware.external.destroyHUD"
+#define NOTIFY_DESTROY_HUD "net.session.end"
 #endif
 
-BOOL IsHUDEnabled(void);
-void SetHUDEnabled(BOOL isEnabled);
+BOOL BGIsRunning(void);
+void BGSetRunning(BOOL isEnabled);

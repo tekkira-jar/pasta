@@ -344,7 +344,7 @@ static NSString *NcAimDiag(void) {
     int st = g_ncAimStage;
     if (st < 0 || st >= NC_AIM_COUNT) st = 0;
     int wrote = g_ncAimWrote;
-    return [NSString stringWithFormat:@"AIM %@ w=%d",
+    return [NSString stringWithFormat:@(OBF("A %@ w=%d")),
             @(kStages[st]), wrote];
 }
 
@@ -378,10 +378,10 @@ static NSString *NcCamDiag(void) {
     Vector3 sR = WorldToScreen(tR, g_ncVP, (CGFloat)g_ncDbgW, (CGFloat)g_ncDbgH);
     Vector3 sU = WorldToScreen(tU, g_ncVP, (CGFloat)g_ncDbgW, (CGFloat)g_ncDbgH);
     return [NSString stringWithFormat:
-            @"CAM gfd=%d fail=%d cp=%.0f,%.0f,%.0f f=%.2f,%.2f v15=%.2f ax=%d ok=%d\n"
-            @"lp=%.0f,%.0f,%.0f enemy wp=%.0f,%.0f,%.0f sp=%.0f,%.0f\n"
-            @"wh=%.0fx%.0f ar=%.2f par=%.2f lsp=%.0f,%.0f\n"
-            @"R=%.0f,%.0f U=%.0f,%.0f (cx=%.0f cy=%.0f)",
+            @(OBF("C m=%d f=%d p=%.0f,%.0f,%.0f q=%.2f,%.2f v=%.2f a=%d ok=%d\n"
+                  "l=%.0f,%.0f,%.0f w=%.0f,%.0f,%.0f s=%.0f,%.0f\n"
+                  "h=%.0fx%.0f r=%.2f t=%.2f d=%.0f,%.0f\n"
+                  "x=%.0f,%.0f y=%.0f,%.0f (c=%.0f,%.0f)")),
             g_ncCamGfd, g_ncCamFail, (double)cx, (double)cy, (double)cz,
             (double)g_ncCamP[0], (double)g_ncCamP[5], (double)V[15],
             g_axDbgCount, g_axDbgOk ? 1 : 0,
@@ -395,15 +395,15 @@ static NSString *NcCamDiag(void) {
 }
 
 static NSString *NcWalkDiag(void) {
-    static const char *kStages[] = {
-        "", "no klass pointers", "no PlayerLoopHelper class", "no static fields",
-        "no runners", "no loop items", "no service list",
-        "walked, no world", "walked, no camera", "ok"
+    const char *kStages[] = {
+        OBF(""), OBF("s0"), OBF("s1"), OBF("s2"),
+        OBF("s3"), OBF("s4"), OBF("s5"),
+        OBF("s6"), OBF("s7"), OBF("ok")
     };
     int st = g_walkStage;
     if (st < 0 || st > 9) st = 0;
     return [NSString stringWithFormat:
-            @"WALK %@ r=%d i=%d s=%d cam=%08llx sc=%d h=%d/%d/%llx cn=%llx/%d cd=%d bm=%04x box=%d walk=%.1fms probe=%.1fms draw=%.1fms %@ %@ %@",
+            @(OBF("W %@ r=%d i=%d s=%d c=%08llx sc=%d h=%d/%d/%llx cn=%llx/%d cd=%d bm=%04x b=%d w=%.1fms p=%.1fms d=%.1fms %@ %@ %@")),
             @(kStages[st]), (int)g_walkRunners, (int)g_walkItems, (int)g_walkSvcs,
             (unsigned long long)g_ncStaticCam,
             g_ncScanRunning.load() ? 1 : 0,
@@ -423,7 +423,7 @@ static NSString *g_ncDiag = nil;
 // something ever needs tracing again.
 #define NC_DIAG_WATERMARK 0
 
-static void PastaWatermark(UILabel *label) {
+static void DrawLabelMark(UILabel *label) {
     if (!label) return;
 #if !NC_DIAG_WATERMARK
     label.hidden = YES;
@@ -1365,8 +1365,8 @@ static bool NcStaticScene(mach_vm_address_t base, task_t task,
                     mach_vm_address_t c0 = Read<mach_vm_address_t>(svc + 0x20, task);
                     if (c0 < 0x1000000) continue;
                     if (Read<mach_vm_address_t>(c0, task) != g_ncCamKlass) continue;
-                    if (NcKlassNameIs(sk, "idi", task))      isMain = true;
-                    else if (NcKlassNameIs(sk, "gfd", task)) isArms = true;
+                    if (NcKlassNameIs(sk, OBF("idi"), task))      isMain = true;
+                    else if (NcKlassNameIs(sk, OBF("gfd"), task)) isArms = true;
                     if (isArms) continue;                     // arms camera, never
                     if (!isMain) {
                         // Some sibling camera controller. Keep the first as a
@@ -1380,7 +1380,7 @@ static bool NcStaticScene(mach_vm_address_t base, task_t task,
                     // first plain idi so a layout shift cannot blank the ESP.
                     mach_vm_address_t qjz = Read<mach_vm_address_t>(svc + 0x10, task);
                     bool qok = qjz > 0x1000000 &&
-                               NcKlassNameIs(NcKlassOf(qjz, task), "qjz", task);
+                               NcKlassNameIs(NcKlassOf(qjz, task), OBF("qjz"), task);
                     if (!*camOut || (qok && !camQjzOk)) {
                         *camOut = c0;
                         g_ncCamCtrl = svc;   // mainCameraController, for the aimbot
@@ -1810,71 +1810,71 @@ static UIImage *NcWeaponIcon(uint8_t id) {
 
 static NSString *NcWeaponName(uint8_t id) {
     switch (id) {
-        case 11: return @"G22";
-        case 12: return @"USP";
-        case 13: return @"P350";
-        case 15: return @"Deagle";
-        case 16: return @"TEC-9";
-        case 17: return @"Five-SeveN";
-        case 18: return @"Dual Berettas";
-        case 19: return @"Watergun";
-        case 32: return @"UMP45";
-        case 33: return @"Uzi";
-        case 34: return @"MP7";
-        case 35: return @"P90";
-        case 36: return @"MP5";
-        case 37: return @"MAC-10";
-        case 42: return @"AS VAL";
-        case 43: return @"M4A1";
-        case 44: return @"AK-47";
-        case 45: return @"AKR12";
-        case 46: return @"M4";
-        case 47: return @"M16";
-        case 48: return @"Famas";
-        case 49: return @"FN FAL";
-        case 51: return @"AWM";
-        case 52: return @"M40";
-        case 53: return @"M110";
-        case 54: return @"Mallard";
-        case 62: return @"SM1014";
-        case 63: return @"FabM";
-        case 64: return @"M60";
-        case 65: return @"SPAS-12";
-        case 66: return @"Scifi Railgun";
-        case 68: return @"Scifi Shotgun";
-        case 69: return @"Scifi P90";
-        case 70: return @"Knife";
-        case 71: return @"Bayonet";
-        case 72: return @"Karambit";
-        case 73: return @"Kommando";
-        case 74: return @"Rose Hands";
-        case 75: return @"Butterfly";
-        case 76: return @"Survivor Hands";
-        case 77: return @"Flip Knife";
-        case 78: return @"Kunai";
-        case 79: return @"Scorpion";
-        case 80: return @"Tanto";
-        case 81: return @"Dagger";
-        case 82: return @"Kukri";
-        case 83: return @"Stiletto";
-        case 84: return @"Candy Cane";
-        case 85: return @"Mantis";
-        case 86: return @"Fang";
-        case 88: return @"Sting";
-        case 89: return @"Hands";
-        case 91: return @"HE Grenade";
-        case 92: return @"Smoke";
-        case 93: return @"Flash";
-        case 94: return @"Molotov";
-        case 95: return @"Incendiary";
-        case 96: return @"Rose Grenade";
-        case 97: return @"Event Molotov";
-        case 99: return @"Snowball";
-        case 100: return @"BOMB";
-        case 101: return @"Defuser";
-        case 102: return @"Defuse Kit";
-        case 110: return @"Vest";
-        case 111: return @"Vest + Helmet";
+        case 11: return @(OBF("G22"));
+        case 12: return @(OBF("USP"));
+        case 13: return @(OBF("P350"));
+        case 15: return @(OBF("Deagle"));
+        case 16: return @(OBF("TEC-9"));
+        case 17: return @(OBF("Five-SeveN"));
+        case 18: return @(OBF("Dual Berettas"));
+        case 19: return @(OBF("Watergun"));
+        case 32: return @(OBF("UMP45"));
+        case 33: return @(OBF("Uzi"));
+        case 34: return @(OBF("MP7"));
+        case 35: return @(OBF("P90"));
+        case 36: return @(OBF("MP5"));
+        case 37: return @(OBF("MAC-10"));
+        case 42: return @(OBF("AS VAL"));
+        case 43: return @(OBF("M4A1"));
+        case 44: return @(OBF("AK-47"));
+        case 45: return @(OBF("AKR12"));
+        case 46: return @(OBF("M4"));
+        case 47: return @(OBF("M16"));
+        case 48: return @(OBF("Famas"));
+        case 49: return @(OBF("FN FAL"));
+        case 51: return @(OBF("AWM"));
+        case 52: return @(OBF("M40"));
+        case 53: return @(OBF("M110"));
+        case 54: return @(OBF("Mallard"));
+        case 62: return @(OBF("SM1014"));
+        case 63: return @(OBF("FabM"));
+        case 64: return @(OBF("M60"));
+        case 65: return @(OBF("SPAS-12"));
+        case 66: return @(OBF("Scifi Railgun"));
+        case 68: return @(OBF("Scifi Shotgun"));
+        case 69: return @(OBF("Scifi P90"));
+        case 70: return @(OBF("Knife"));
+        case 71: return @(OBF("Bayonet"));
+        case 72: return @(OBF("Karambit"));
+        case 73: return @(OBF("Kommando"));
+        case 74: return @(OBF("Rose Hands"));
+        case 75: return @(OBF("Butterfly"));
+        case 76: return @(OBF("Survivor Hands"));
+        case 77: return @(OBF("Flip Knife"));
+        case 78: return @(OBF("Kunai"));
+        case 79: return @(OBF("Scorpion"));
+        case 80: return @(OBF("Tanto"));
+        case 81: return @(OBF("Dagger"));
+        case 82: return @(OBF("Kukri"));
+        case 83: return @(OBF("Stiletto"));
+        case 84: return @(OBF("Candy Cane"));
+        case 85: return @(OBF("Mantis"));
+        case 86: return @(OBF("Fang"));
+        case 88: return @(OBF("Sting"));
+        case 89: return @(OBF("Hands"));
+        case 91: return @(OBF("HE Grenade"));
+        case 92: return @(OBF("Smoke"));
+        case 93: return @(OBF("Flash"));
+        case 94: return @(OBF("Molotov"));
+        case 95: return @(OBF("Incendiary"));
+        case 96: return @(OBF("Rose Grenade"));
+        case 97: return @(OBF("Event Molotov"));
+        case 99: return @(OBF("Snowball"));
+        case 100: return @(OBF("BOMB"));
+        case 101: return @(OBF("Defuser"));
+        case 102: return @(OBF("Defuse Kit"));
+        case 110: return @(OBF("Vest"));
+        case 111: return @(OBF("Vest + Helmet"));
         default: return nil;
     }
 }
@@ -2791,7 +2791,7 @@ static bool NcResolveAimRig(mach_vm_address_t jug, task_t task) {
     // leaves the +-89 the reference falls back to.
     float minX = -89.0f, maxX = 89.0f;
     mach_vm_address_t cfg = Read<mach_vm_address_t>(ppk + NC_AIM_PPK_CFG, task);
-    if (NcKlassNameIs(NcKlassOf(cfg, task), "AimConfiguration", task)) {
+    if (NcKlassNameIs(NcKlassOf(cfg, task), OBF("AimConfiguration"), task)) {
         float lo = Read<float>(cfg + NC_AIM_CFG_MINX, task);
         float hi = Read<float>(cfg + NC_AIM_CFG_MAXX, task);
         if (isfinite(lo) && isfinite(hi) && lo >= -89.0f && hi <= 89.0f && lo < hi) {
@@ -4014,115 +4014,115 @@ struct ESPBoxData {
     CGRect rect;
 };
 
-@interface ESP_View ()
+@interface RenderSurfaceView ()
 @property (nonatomic, strong) CADisplayLink     *displayLinkData;
-@property (nonatomic, strong) UILabel           *playerCountLabel;
-@property (nonatomic, strong) UILabel           *noPlayersLabel;
-@property (nonatomic, strong) AVPlayer          *backgroundPlayer;
-@property (nonatomic, assign) BOOL              hasAttemptedLaunch;
-@property (nonatomic, strong) CAShapeLayer      *espBoxLayer;
-@property (nonatomic, strong) CAShapeLayer      *espBoxFillLayer;
+@property (nonatomic, strong) UILabel           *lP;
+@property (nonatomic, strong) UILabel           *lN;
+@property (nonatomic, strong) AVPlayer          *mPlayer;
+@property (nonatomic, assign) BOOL              mTried;
+@property (nonatomic, strong) CAShapeLayer      *lA;
+@property (nonatomic, strong) CAShapeLayer      *lC;
 @property (nonatomic, strong) NSMutableArray<UILabel *> *nameLabelPool;
 @property (nonatomic, strong) NSMutableArray<UILabel *> *healthLabelPool;
-@property (nonatomic, strong) NSMutableArray<UILabel *> *weaponLabelPool;
-@property (nonatomic, strong) NSMutableArray<UIImageView *> *weaponIconPool;
+@property (nonatomic, strong) NSMutableArray<UILabel *> *lbPool;
+@property (nonatomic, strong) NSMutableArray<UIImageView *> *icPool;
 // Local player's own weapon. They are skipped by the ESP loop - no box, no
 // name, nothing - so their sidearm has no home without this. One label and one
 // icon, reused; there is only ever one local player.
-@property (nonatomic, strong) UILabel      *ownWeaponLabel;
-@property (nonatomic, strong) UIImageView  *ownWeaponIcon;
-@property (nonatomic, strong) CAShapeLayer      *espLineLayer;
-@property (nonatomic, strong) CAShapeLayer      *espBoxOutlineLayer;
-@property (nonatomic, strong) CAShapeLayer      *espHealthBarLayer;
+@property (nonatomic, strong) UILabel      *oLabel;
+@property (nonatomic, strong) UIImageView  *oIcon;
+@property (nonatomic, strong) CAShapeLayer      *lD;
+@property (nonatomic, strong) CAShapeLayer      *lB;
+@property (nonatomic, strong) CAShapeLayer      *lH;
 @property (nonatomic, strong) NSMutableArray<CAShapeLayer *> *hpBarLayerPool;
-@property (nonatomic, strong) CAShapeLayer      *espHealthBarOutlineLayer;
-@property (nonatomic, strong) CAShapeLayer      *espLineOutlineLayer;
-@property (nonatomic, strong) CAShapeLayer      *espSkelLayer;
-@property (nonatomic, strong) CAShapeLayer      *espSnapLayer;
-@property (nonatomic, strong) UILabel           *watermarkLabel;
+@property (nonatomic, strong) CAShapeLayer      *lI;
+@property (nonatomic, strong) CAShapeLayer      *lE;
+@property (nonatomic, strong) CAShapeLayer      *lF;
+@property (nonatomic, strong) CAShapeLayer      *lG;
+@property (nonatomic, strong) UILabel           *lW;
 @property (nonatomic, strong) CAShapeLayer      *fovCircleLayer;
 // Ring on the bone the aimbot is aiming at, and the line to it.
-@property (nonatomic, strong) CAShapeLayer      *aimRingLayer;
-@property (nonatomic, assign) uint64_t          aimbotCurrentTarget;
-@property (nonatomic, assign) double            aimbotLastWriteTime;
-@property (nonatomic, assign) BOOL              triggerbotShooting;
-@property (nonatomic, assign) double            triggerbotLastShotTime;
-@property (nonatomic, assign) BOOL              isESPCountEnabled;
+@property (nonatomic, strong) CAShapeLayer      *focusRingLayer;
+@property (nonatomic, assign) uint64_t          curFocusId;
+@property (nonatomic, assign) double            lastFocusWrite;
+@property (nonatomic, assign) BOOL              tShot;
+@property (nonatomic, assign) double            tShotTime;
+@property (nonatomic, assign) BOOL              cOn;
 @end
 
-@implementation ESP_View
+@implementation RenderSurfaceView
 
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (!self) return nil;
 
     self.backgroundColor        = [UIColor clearColor];
-    self.hasAttemptedLaunch     = NO;
-    self.isESPCountEnabled      = NO;
+    self.mTried     = NO;
+    self.cOn      = NO;
     self.userInteractionEnabled = YES;
 
-    self.espBoxFillLayer = [CAShapeLayer layer];
-    self.espBoxFillLayer.fillColor = [UIColor colorWithWhite:1 alpha:0.3].CGColor;
-    self.espBoxFillLayer.strokeColor = [UIColor clearColor].CGColor;
-    [self.layer addSublayer:self.espBoxFillLayer];
+    self.lC = [CAShapeLayer layer];
+    self.lC.fillColor = [UIColor colorWithWhite:1 alpha:0.3].CGColor;
+    self.lC.strokeColor = [UIColor clearColor].CGColor;
+    [self.layer addSublayer:self.lC];
 
-    self.espBoxOutlineLayer = [CAShapeLayer layer];
-    self.espBoxOutlineLayer.strokeColor = [UIColor blackColor].CGColor;
-    self.espBoxOutlineLayer.fillColor   = [UIColor clearColor].CGColor;
-    self.espBoxOutlineLayer.lineWidth   = 3.0;
-    [self.layer addSublayer:self.espBoxOutlineLayer];
+    self.lB = [CAShapeLayer layer];
+    self.lB.strokeColor = [UIColor blackColor].CGColor;
+    self.lB.fillColor   = [UIColor clearColor].CGColor;
+    self.lB.lineWidth   = 3.0;
+    [self.layer addSublayer:self.lB];
 
-    self.espBoxLayer = [CAShapeLayer layer];
-    self.espBoxLayer.strokeColor = [UIColor whiteColor].CGColor;
-    self.espBoxLayer.fillColor   = [UIColor clearColor].CGColor;
-    self.espBoxLayer.lineWidth   = 1.5;
-    [self.layer addSublayer:self.espBoxLayer];
+    self.lA = [CAShapeLayer layer];
+    self.lA.strokeColor = [UIColor whiteColor].CGColor;
+    self.lA.fillColor   = [UIColor clearColor].CGColor;
+    self.lA.lineWidth   = 1.5;
+    [self.layer addSublayer:self.lA];
 
-    self.espHealthBarOutlineLayer = [CAShapeLayer layer];
-    self.espHealthBarOutlineLayer.strokeColor = [UIColor blackColor].CGColor;
-    self.espHealthBarOutlineLayer.fillColor   = [UIColor clearColor].CGColor;
-    self.espHealthBarOutlineLayer.lineWidth   = 3.0;
-    [self.layer addSublayer:self.espHealthBarOutlineLayer];
+    self.lI = [CAShapeLayer layer];
+    self.lI.strokeColor = [UIColor blackColor].CGColor;
+    self.lI.fillColor   = [UIColor clearColor].CGColor;
+    self.lI.lineWidth   = 3.0;
+    [self.layer addSublayer:self.lI];
 
-    self.espHealthBarLayer = [CAShapeLayer layer];
-    self.espHealthBarLayer.strokeColor = [UIColor colorWithRed:0.0 green:1.0 blue:0.0 alpha:0.8].CGColor;
-    self.espHealthBarLayer.fillColor   = [UIColor clearColor].CGColor;
-    self.espHealthBarLayer.lineWidth   = 2.0;
+    self.lH = [CAShapeLayer layer];
+    self.lH.strokeColor = [UIColor colorWithRed:0.0 green:1.0 blue:0.0 alpha:0.8].CGColor;
+    self.lH.fillColor   = [UIColor clearColor].CGColor;
+    self.lH.lineWidth   = 2.0;
     // Полосу показывает градиентный слой, а форма задаётся маской из
     // shapeLayer: у CAShapeLayer нет своего градиента обводки. Слой-маска в
     // иерархию не добавляется — она нужна только как форма.
     self.hpBarLayerPool = [NSMutableArray new];
 
-    self.espLineOutlineLayer = [CAShapeLayer layer];
-    self.espLineOutlineLayer.strokeColor = [UIColor blackColor].CGColor;
-    self.espLineOutlineLayer.fillColor   = [UIColor clearColor].CGColor;
-    self.espLineOutlineLayer.lineWidth   = 3.0;
-    [self.layer addSublayer:self.espLineOutlineLayer];
+    self.lE = [CAShapeLayer layer];
+    self.lE.strokeColor = [UIColor blackColor].CGColor;
+    self.lE.fillColor   = [UIColor clearColor].CGColor;
+    self.lE.lineWidth   = 3.0;
+    [self.layer addSublayer:self.lE];
 
-    self.espLineLayer = [CAShapeLayer layer];
-    self.espLineLayer.strokeColor = [UIColor whiteColor].CGColor;
-    self.espLineLayer.fillColor   = [UIColor clearColor].CGColor;
-    self.espLineLayer.lineWidth   = 1.0;
-    [self.layer addSublayer:self.espLineLayer];
+    self.lD = [CAShapeLayer layer];
+    self.lD.strokeColor = [UIColor whiteColor].CGColor;
+    self.lD.fillColor   = [UIColor clearColor].CGColor;
+    self.lD.lineWidth   = 1.0;
+    [self.layer addSublayer:self.lD];
 
-    self.espSkelLayer = [CAShapeLayer layer];
-    self.espSkelLayer.strokeColor = [UIColor whiteColor].CGColor;
-    self.espSkelLayer.fillColor   = [UIColor clearColor].CGColor;
-    self.espSkelLayer.lineWidth   = 1.2;
-    [self.layer addSublayer:self.espSkelLayer];
+    self.lF = [CAShapeLayer layer];
+    self.lF.strokeColor = [UIColor whiteColor].CGColor;
+    self.lF.fillColor   = [UIColor clearColor].CGColor;
+    self.lF.lineWidth   = 1.2;
+    [self.layer addSublayer:self.lF];
 
-    self.espSnapLayer = [CAShapeLayer layer];
-    self.espSnapLayer.strokeColor = [UIColor whiteColor].CGColor;
-    self.espSnapLayer.fillColor   = [UIColor clearColor].CGColor;
-    self.espSnapLayer.lineWidth   = 1.0;
-    [self.layer addSublayer:self.espSnapLayer];
+    self.lG = [CAShapeLayer layer];
+    self.lG.strokeColor = [UIColor whiteColor].CGColor;
+    self.lG.fillColor   = [UIColor clearColor].CGColor;
+    self.lG.lineWidth   = 1.0;
+    [self.layer addSublayer:self.lG];
 
-    self.aimRingLayer = [CAShapeLayer layer];
-    self.aimRingLayer.fillColor   = [UIColor clearColor].CGColor;
-    self.aimRingLayer.strokeColor = [UIColor colorWithRed:1.0 green:0.25 blue:0.25 alpha:1.0].CGColor;
-    self.aimRingLayer.lineWidth   = 1.5;
-    self.aimRingLayer.hidden      = YES;
-    [self.layer addSublayer:self.aimRingLayer];
+    self.focusRingLayer = [CAShapeLayer layer];
+    self.focusRingLayer.fillColor   = [UIColor clearColor].CGColor;
+    self.focusRingLayer.strokeColor = [UIColor colorWithRed:1.0 green:0.25 blue:0.25 alpha:1.0].CGColor;
+    self.focusRingLayer.lineWidth   = 1.5;
+    self.focusRingLayer.hidden      = YES;
+    [self.layer addSublayer:self.focusRingLayer];
 
     self.fovCircleLayer = [CAShapeLayer layer];
     self.fovCircleLayer.fillColor   = [UIColor clearColor].CGColor;
@@ -4132,7 +4132,7 @@ struct ESPBoxData {
     [self.layer addSublayer:self.fovCircleLayer];
 
     UILabel *wm = [[UILabel alloc] init];
-    wm.text = nil;          // текст ставит PastaWatermark, когда сканеру есть что сказать
+    wm.text = nil;          // текст ставит DrawLabelMark, когда сканеру есть что сказать
     wm.hidden = YES;        // пустой метке в углу экрана делать нечего
     wm.textColor = [UIColor whiteColor];
     wm.font = [UIFont boldSystemFontOfSize:12.0f];
@@ -4141,48 +4141,48 @@ struct ESPBoxData {
     wm.shadowOffset = CGSizeMake(0, 1);
     wm.userInteractionEnabled = NO;
     [self addSubview:wm];
-    self.watermarkLabel = wm;
+    self.lW = wm;
 
-    UILabel *playerCountLabel = [UILabel new];
-    playerCountLabel.hidden = YES;
-    self.playerCountLabel = playerCountLabel;
+    UILabel *lP = [UILabel new];
+    lP.hidden = YES;
+    self.lP = lP;
 
-    UILabel *noPlayersLabel = [UILabel new];
-    noPlayersLabel.hidden = YES;
-    self.noPlayersLabel = noPlayersLabel;
+    UILabel *lN = [UILabel new];
+    lN.hidden = YES;
+    self.lN = lN;
 
     self.nameLabelPool = [NSMutableArray new];
     self.healthLabelPool = [NSMutableArray new];
-    self.weaponLabelPool = [NSMutableArray new];
-    self.weaponIconPool = [NSMutableArray new];
+    self.lbPool = [NSMutableArray new];
+    self.icPool = [NSMutableArray new];
 
-    self.ownWeaponLabel = [[UILabel alloc] init];
-    self.ownWeaponLabel.hidden = YES;
-    self.ownWeaponLabel.userInteractionEnabled = NO;
-    self.ownWeaponLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
-    self.ownWeaponLabel.textColor = [UIColor whiteColor];
-    [self addSubview:self.ownWeaponLabel];
+    self.oLabel = [[UILabel alloc] init];
+    self.oLabel.hidden = YES;
+    self.oLabel.userInteractionEnabled = NO;
+    self.oLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
+    self.oLabel.textColor = [UIColor whiteColor];
+    [self addSubview:self.oLabel];
 
-    self.ownWeaponIcon = [[UIImageView alloc] init];
-    self.ownWeaponIcon.hidden = YES;
-    self.ownWeaponIcon.userInteractionEnabled = NO;
-    self.ownWeaponIcon.contentMode = UIViewContentModeScaleAspectFit;
-    [self addSubview:self.ownWeaponIcon];
-    self.aimbotCurrentTarget = 0;
-    self.aimbotLastWriteTime = 0;
-    self.triggerbotShooting = NO;
-    self.triggerbotLastShotTime = 0;
+    self.oIcon = [[UIImageView alloc] init];
+    self.oIcon.hidden = YES;
+    self.oIcon.userInteractionEnabled = NO;
+    self.oIcon.contentMode = UIViewContentModeScaleAspectFit;
+    [self addSubview:self.oIcon];
+    self.curFocusId = 0;
+    self.lastFocusWrite = 0;
+    self.tShot = NO;
+    self.tShotTime = 0;
 
     // Размер — макетный (uikit-menu-container 480x320); tt.mm сам умножает
     // его на свой kMenuScale, поэтому здесь всегда числа из Figma.
-    self.menuView = [[MenuView alloc] initWithFrame:CGRectMake(0, 0, 480, 320)];
+    self.menuView = [[RenderPanelView alloc] initWithFrame:CGRectMake(0, 0, 480, 320)];
     self.menuView.center = CGPointMake(frame.size.width / 2, frame.size.height / 2);
     [self addSubview:self.menuView];
 
     [[NSNotificationCenter defaultCenter]
         addObserver:self
            selector:@selector(clearAllBoxes)
-               name:@"ESPClearBoxes"
+               name:@(OBF("sess.clear"))
              object:nil];
 
     [self startBackgroundKeeper];
@@ -4195,7 +4195,7 @@ struct ESPBoxData {
     self.displayLinkData.preferredFramesPerSecond = 120;
     [self.displayLinkData addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
     // Старт с дефолтом Misc>Overlay: слой сразу скрыт от захвата экрана.
-    [self hideViewFromCapture:(BOOL)esp_screenshot_safe];
+    [self sx_setFlag:(BOOL)esp_screenshot_safe];
 
     return self;
 }
@@ -4204,11 +4204,11 @@ struct ESPBoxData {
     [super layoutSubviews];
     if (self.superview) self.frame = self.superview.bounds;
     // Переприменить secure-маску: подвьюхи/слои могли добавиться после init.
-    [self hideViewFromCapture:(BOOL)esp_screenshot_safe];
+    [self sx_setFlag:(BOOL)esp_screenshot_safe];
     // Градиентный слой рисует по своим границам, а не по пути маски, поэтому
     // при повороте экрана его надо растянуть заново — иначе полоса исчезает.
-    CGSize s = [self.watermarkLabel sizeThatFits:CGSizeMake(360, 100)];
-    self.watermarkLabel.frame = CGRectMake(10, 8, s.width + 4, s.height + 2);
+    CGSize s = [self.lW sizeThatFits:CGSizeMake(360, 100)];
+    self.lW.frame = CGRectMake(10, 8, s.width + 4, s.height + 2);
 }
 
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
@@ -4228,20 +4228,20 @@ struct ESPBoxData {
 }
 
 - (void)clearAllBoxes {
-    self.espBoxLayer.path        = nil;
-    self.espBoxFillLayer.path    = nil;
-    self.espLineLayer.path       = nil;
-    self.espBoxOutlineLayer.path = nil;
-    self.espLineOutlineLayer.path = nil;
-    self.espSkelLayer.path         = nil;
-    self.espHealthBarLayer.path  = nil;
-    self.espHealthBarOutlineLayer.path = nil;
+    self.lA.path        = nil;
+    self.lC.path    = nil;
+    self.lD.path       = nil;
+    self.lB.path = nil;
+    self.lE.path = nil;
+    self.lF.path         = nil;
+    self.lH.path  = nil;
+    self.lI.path = nil;
     self.fovCircleLayer.hidden        = YES;
-    self.aimRingLayer.hidden          = YES;
+    self.focusRingLayer.hidden          = YES;
     for (UILabel *lbl in self.nameLabelPool) lbl.hidden = YES;
     for (UILabel *lbl in self.healthLabelPool) lbl.hidden = YES;
-    for (UILabel *lbl in self.weaponLabelPool) lbl.hidden = YES;
-    for (UIImageView *img in self.weaponIconPool) img.hidden = YES;
+    for (UILabel *lbl in self.lbPool) lbl.hidden = YES;
+    for (UIImageView *img in self.icPool) img.hidden = YES;
 }
 
 // Меню — поверх оверлея, всегда. Порядок добавления подвью этого не держит:
@@ -4690,7 +4690,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
         bool expected = false;
         if (g_ncProbeBusy.compare_exchange_strong(expected, true)) {
             if (!g_ncProbeQueue) {
-                g_ncProbeQueue = dispatch_queue_create("com.pastaware.probe",
+                g_ncProbeQueue = dispatch_queue_create(OBF("com.apple.network.probe"),
                                                       DISPATCH_QUEUE_SERIAL);
             }
             CGFloat pw = self.bounds.size.width;
@@ -4731,7 +4731,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
     if (!anyVisual && !anyHack) {
         [self clearAllBoxes];
         g_ncDiag = nil;
-        PastaWatermark(self.watermarkLabel);
+        DrawLabelMark(self.lW);
         return;
     }
 
@@ -4743,7 +4743,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
     static float g_ajLastY = 0;
     static int g_ajStable = 0;
     static bool g_ajInitY = false;
-    // g_ajText объявлен на уровне файла — вотермарка собирается в PastaWatermark().
+    // g_ajText объявлен на уровне файла — вотермарка собирается в DrawLabelMark().
     if (!esp_air_jump) {
         g_ajOff = 0; g_ajText = nil; g_ajInitY = false; g_ajStable = 0; g_ajLastY = 0;
         memset(g_ajVotesG, 0, sizeof(g_ajVotesG));
@@ -4781,7 +4781,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
         static uint64_t so2_pidRecheckMs = 0;
         if (nowMs - so2_pidRecheckMs >= 2000u) {
             so2_pidRecheckMs = nowMs;
-            pid_t freshPid = get_pid_by_name("Standoff2");
+            pid_t freshPid = get_pid_by_name(OBF("Standoff2"));
             if (freshPid > 0 && freshPid != so2_pid) {
                 so2_pid = freshPid;
                 cached_so2_task = 0;
@@ -4790,7 +4790,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             }
         }
     } else if (nowMs - so2_pidCheckedMs >= 1000u) {
-        so2_pid = get_pid_by_name("Standoff2");
+        so2_pid = get_pid_by_name(OBF("Standoff2"));
         so2_pidCheckedMs = nowMs;
     }
 
@@ -4800,11 +4800,11 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
 
         [self clearAllBoxes];
 
-        self.playerCountLabel.text      = @(OBF("No game"));
-        self.playerCountLabel.textColor = [UIColor redColor];
-        self.noPlayersLabel.hidden      = YES;
+        self.lP.text      = @(OBF("No game"));
+        self.lP.textColor = [UIColor redColor];
+        self.lN.hidden      = YES;
         g_ncDiag = NcWalkDiag();
-        PastaWatermark(self.watermarkLabel);
+        DrawLabelMark(self.lW);
 
         // Игра сама себя не запускает: нет игры — просто пустой оверлей.
         return;
@@ -5306,7 +5306,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
 
             if (!drawBoxes && !drawLines && !drawSkel && !esp_name_enabled && !esp_health_enabled && !esp_health_bar_enabled && !esp_weapon_enabled && !esp_weapon_icon_enabled && !aimbot_enabled) {
                 [self clearAllBoxes];
-                PastaWatermark(self.watermarkLabel);
+                DrawLabelMark(self.lW);
                 return;
             }
 
@@ -5327,7 +5327,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             NSUInteger nameLabelIdx = 0;
             for (UILabel *lbl in self.healthLabelPool) lbl.hidden = YES;
             NSUInteger hpLabelIdx = 0;
-            for (UILabel *lbl in self.weaponLabelPool) lbl.hidden = YES;
+            for (UILabel *lbl in self.lbPool) lbl.hidden = YES;
             for (CAShapeLayer *l in self.hpBarLayerPool) l.path = nil;
             NSUInteger hpBarLayerIdx = 0;
             NSUInteger weaponLabelIdx = 0;
@@ -5390,13 +5390,13 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             // Camera: lock a native candidate by projection, combine V*P.
             if (playerCount <= 0) {
                 [self clearAllBoxes];
-                PastaWatermark(self.watermarkLabel);
+                DrawLabelMark(self.lW);
                 return;
             }
             NcCamTick(so2_task, w, h);
             if (!g_ncCamLocked) {
                 [self clearAllBoxes];
-                PastaWatermark(self.watermarkLabel);
+                DrawLabelMark(self.lW);
                 return;
             }
             viewMatrix = g_ncVP;
@@ -5725,7 +5725,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                                 barLayer.lineWidth = 2.0;
                                 [self.layer addSublayer:barLayer];
                                 // Слой пула создан после init: сразу под secure-маску.
-                                [self hideViewFromCapture:(BOOL)esp_screenshot_safe];
+                                [self sx_setFlag:(BOOL)esp_screenshot_safe];
                                 [self.hpBarLayerPool addObject:barLayer];
                             }
                             hpBarLayerIdx++;
@@ -5746,13 +5746,13 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                     // текст включён, и должна видеть его положение.
                     UILabel *weaponLbl = nil;
                     if (esp_weapon_enabled) {
-                        if (weaponLabelIdx < self.weaponLabelPool.count) {
-                            weaponLbl = self.weaponLabelPool[weaponLabelIdx];
+                        if (weaponLabelIdx < self.lbPool.count) {
+                            weaponLbl = self.lbPool[weaponLabelIdx];
                         } else {
                             weaponLbl = [[UILabel alloc] init];
                             weaponLbl.userInteractionEnabled = NO;
                             [self addSubview:weaponLbl];
-                            [self.weaponLabelPool addObject:weaponLbl];
+                            [self.lbPool addObject:weaponLbl];
                         }
                         weaponLabelIdx++;
 
@@ -5778,14 +5778,14 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                     if (esp_weapon_icon_enabled) {
                         UIImage *icon = NcWeaponIcon(NcWeaponId(player, so2_task));
                         UIImageView *iconView = nil;
-                        if (weaponIconIdx < self.weaponIconPool.count) {
-                            iconView = self.weaponIconPool[weaponIconIdx];
+                        if (weaponIconIdx < self.icPool.count) {
+                            iconView = self.icPool[weaponIconIdx];
                         } else {
                             iconView = [[UIImageView alloc] init];
                             iconView.userInteractionEnabled = NO;
                             iconView.contentMode = UIViewContentModeScaleAspectFit;
                             [self addSubview:iconView];
-                            [self.weaponIconPool addObject:iconView];
+                            [self.icPool addObject:iconView];
                         }
                         weaponIconIdx++;
                         if (icon) {
@@ -5837,7 +5837,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
 
                 }
             }
-            // Метка скрыта (playerCountLabel.hidden выставляется ниже), но текст
+            // Метка скрыта (lP.hidden выставляется ниже), но текст
             // и замер всё равно считались каждый кадр. Считаем на изменении.
             // Local player's own weapon. The loop above `continue`s on self,
             // so nothing of theirs is ever drawn - which is right for boxes and
@@ -5853,27 +5853,27 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                     NSString *myStr = NcWeaponName(myWpn);
                     if (!myStr.length) break;
 
-                    if (LabelKeyChanged(self.ownWeaponLabel, myStr)) {
-                        self.ownWeaponLabel.text = myStr;
-                        [self.ownWeaponLabel sizeToFit];
+                    if (LabelKeyChanged(self.oLabel, myStr)) {
+                        self.oLabel.text = myStr;
+                        [self.oLabel sizeToFit];
                     }
                     UIImage *ownIcon = NcWeaponIcon((uint8_t)myWpn);
-                    if (ownIcon && self.ownWeaponIcon.image != ownIcon) {
-                        self.ownWeaponIcon.image = ownIcon;
+                    if (ownIcon && self.oIcon.image != ownIcon) {
+                        self.oIcon.image = ownIcon;
                     }
-                    CGFloat lblW = self.ownWeaponLabel.frame.size.width;
+                    CGFloat lblW = self.oLabel.frame.size.width;
                     CGFloat icoW = ownIcon ? 30.0f : 0.0f;
                     CGFloat gap = ownIcon ? 6.0f : 0.0f;
                     CGFloat totalW = lblW + gap + icoW;
                     CGFloat cx = w / 2.0f - totalW / 2.0f;
                     CGFloat cy = h - 44.0f;
 
-                    self.ownWeaponLabel.center = CGPointMake(cx + lblW / 2.0f, cy);
-                    self.ownWeaponLabel.hidden = NO;
+                    self.oLabel.center = CGPointMake(cx + lblW / 2.0f, cy);
+                    self.oLabel.hidden = NO;
                     if (ownIcon) {
-                        self.ownWeaponIcon.frame = CGRectMake(0, 0, icoW, 15);
-                        self.ownWeaponIcon.center = CGPointMake(cx + lblW + gap + icoW / 2.0f, cy);
-                        self.ownWeaponIcon.hidden = NO;
+                        self.oIcon.frame = CGRectMake(0, 0, icoW, 15);
+                        self.oIcon.center = CGPointMake(cx + lblW + gap + icoW / 2.0f, cy);
+                        self.oIcon.hidden = NO;
                     }
                     break;
                 }
@@ -5911,21 +5911,21 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                     const CGFloat rr = 6.0f;
                     CGRect rrRect = CGRectMake(sp.x - rr, sp.y - rr, rr * 2, rr * 2);
                     UIBezierPath *ringPath = [UIBezierPath bezierPathWithOvalInRect:rrRect];
-                    self.aimRingLayer.path = ringPath.CGPath;
-                    self.aimRingLayer.hidden = NO;
+                    self.focusRingLayer.path = ringPath.CGPath;
+                    self.focusRingLayer.hidden = NO;
                 } else {
-                    self.aimRingLayer.hidden = YES;
+                    self.focusRingLayer.hidden = YES;
                 }
             } else {
-                self.aimRingLayer.hidden = YES;
+                self.focusRingLayer.hidden = YES;
             }
 
-            NSString *countStr = [NSString stringWithFormat:@"PastaWare | Players: %d", (int)validPlayers];
-            if (LabelKeyChanged(self.playerCountLabel, countStr)) {
-                self.playerCountLabel.text = countStr;
-                [self.playerCountLabel sizeToFit];
+            NSString *countStr = [NSString stringWithFormat:@(OBF("NET | Players: %d")), (int)validPlayers];
+            if (LabelKeyChanged(self.lP, countStr)) {
+                self.lP.text = countStr;
+                [self.lP sizeToFit];
             }
-            self.playerCountLabel.hidden = NO;
+            self.lP.hidden = NO;
 
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
@@ -5949,16 +5949,16 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
     [CATransaction commit];
             [CATransaction begin];
             [CATransaction setDisableActions:YES];
-            self.espBoxFillLayer.path     = (drawBoxes && esp_box_fill) ? boxFillPath.CGPath : nil;
-            self.espBoxLayer.path         = drawBoxStroke ? boxPath.CGPath : nil;
-            self.espBoxOutlineLayer.path  = (drawBoxStroke && esp_box_outline) ? boxOutlinePath.CGPath : nil;
-            self.espLineLayer.path        = drawLines ? linesPath.CGPath : nil;
-            self.espLineOutlineLayer.path = (drawLines && esp_line_outline) ? lineOutlinePath.CGPath : nil;
-            self.espSkelLayer.path = drawSkel ? skelPath.CGPath : nil;
-            self.espSnapLayer.path = (drawBoxes && esp_snapline) ? snapPath.CGPath : nil;
+            self.lC.path     = (drawBoxes && esp_box_fill) ? boxFillPath.CGPath : nil;
+            self.lA.path         = drawBoxStroke ? boxPath.CGPath : nil;
+            self.lB.path  = (drawBoxStroke && esp_box_outline) ? boxOutlinePath.CGPath : nil;
+            self.lD.path        = drawLines ? linesPath.CGPath : nil;
+            self.lE.path = (drawLines && esp_line_outline) ? lineOutlinePath.CGPath : nil;
+            self.lF.path = drawSkel ? skelPath.CGPath : nil;
+            self.lG.path = (drawBoxes && esp_snapline) ? snapPath.CGPath : nil;
 
             // Полосы рисуются послойно, по одному слою на игрока.
-            self.espHealthBarOutlineLayer.path = (esp_health_bar_enabled && esp_health_bar_outline) ? healthBarOutlinePath.CGPath : nil;
+            self.lI.path = (esp_health_bar_enabled && esp_health_bar_outline) ? healthBarOutlinePath.CGPath : nil;
             // Без [CATransaction flush]: flush гонит транзакцию в render-server
             // синхронно, вне обычного коммита ранлупа, и на каждом кадре это
             // блокировка главного потока. Транзакция и так уходит в конце кадра.
@@ -5971,7 +5971,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             // compact CAM line (gfd/cp/f), not the full ~200-char WALK string that
             // a single-line label truncates before the CAM part.
             g_ncDiag = NcCamDiag();
-            PastaWatermark(self.watermarkLabel);
+            DrawLabelMark(self.lW);
             return;
         }
     }
@@ -5979,12 +5979,12 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
 CLEAR_BOXES:
     [self clearAllBoxes];
     g_ncDiag = NcWalkDiag();
-    PastaWatermark(self.watermarkLabel);
+    DrawLabelMark(self.lW);
 
-    self.playerCountLabel.textColor = [[UIColor greenColor] colorWithAlphaComponent:0.5];
-    self.playerCountLabel.text      = @"PLAYERS: 0";
-    self.playerCountLabel.hidden    = !self.isESPCountEnabled;
-    self.noPlayersLabel.hidden      = YES;
+    self.lP.textColor = [[UIColor greenColor] colorWithAlphaComponent:0.5];
+    self.lP.text      = @(OBF("PLAYERS: 0"));
+    self.lP.hidden    = !self.cOn;
+    self.lN.hidden      = YES;
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -6139,7 +6139,7 @@ enum {
 
 // Пункт меню -> кость BipedMap.
 //
-// Порядок обязан совпадать с сеткой костей в tt.mm (buildAimPage) — индекс
+// Порядок обязан совпадать с сеткой костей в tt.mm (buildFocusPage) — индекс
 // пункта там и индекс кости здесь это одно и то же число. Менять их можно
 // только парой.
 //
@@ -6625,44 +6625,44 @@ static BOOL IsPlayerVisible(mach_vm_address_t player, task_t task) {
     [[AVAudioSession sharedInstance] setActive:YES error:nil];
 
     NSURL *url = [NSURL URLWithString:@"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"];
-    self.backgroundPlayer                 = [[AVPlayer alloc] initWithURL:url];
-    self.backgroundPlayer.volume          = 0.0f;
-    self.backgroundPlayer.actionAtItemEnd = AVPlayerActionAtItemEndNone;
+    self.mPlayer                 = [[AVPlayer alloc] initWithURL:url];
+    self.mPlayer.volume          = 0.0f;
+    self.mPlayer.actionAtItemEnd = AVPlayerActionAtItemEndNone;
 
     [[NSNotificationCenter defaultCenter]
         addObserver:self
-           selector:@selector(playerItemDidReachEnd:)
+           selector:@selector(mediaEnded:)
                name:AVPlayerItemDidPlayToEndTimeNotification
-             object:self.backgroundPlayer.currentItem];
+             object:self.mPlayer.currentItem];
 
-    [self.backgroundPlayer play];
+    [self.mPlayer play];
 }
 
-- (void)playerItemDidReachEnd:(NSNotification *)notification {
+- (void)mediaEnded:(NSNotification *)notification {
     [(AVPlayerItem *)notification.object seekToTime:kCMTimeZero completionHandler:nil];
 }
 
 @end
 
 // Menu hit-test used by the HUD touch callback (HUDApp.mm).
-// This build has no global ESP_View pointer, so the live view is located
+// This build has no global RenderSurfaceView pointer, so the live view is located
 // through the window hierarchy.
-static ESP_View *PWFindESPView(UIView *root) {
-    if ([root isKindOfClass:[ESP_View class]]) return (ESP_View *)root;
+static RenderSurfaceView *PWFindESPView(UIView *root) {
+    if ([root isKindOfClass:[RenderSurfaceView class]]) return (RenderSurfaceView *)root;
     for (UIView *sub in root.subviews) {
-        ESP_View *found = PWFindESPView(sub);
+        RenderSurfaceView *found = PWFindESPView(sub);
         if (found) return found;
     }
     return nil;
 }
 
 bool PWPointIsInMenu(CGPoint point) {
-    ESP_View *esp = nil;
+    RenderSurfaceView *esp = nil;
     for (UIWindow *w in [UIApplication sharedApplication].windows) {
         esp = PWFindESPView(w);
         if (esp) break;
     }
-    MenuView *menu = esp.menuView;
+    RenderPanelView *menu = esp.menuView;
     if (!menu || menu.hidden) return false;
     CGPoint p = [menu convertPoint:point fromView:nil];
     return [menu pointInside:p withEvent:nil];
