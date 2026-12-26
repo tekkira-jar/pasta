@@ -376,7 +376,7 @@ struct Home: View {
             }
         }.padding(.bottom, 7)
         .background(Style.panel, in: RoundedRectangle(cornerRadius: 23))
-        .service(RoundedRectangle(cornerRadius: 23).stroke(.white.opacity(0.075)))
+        .overlay(RoundedRectangle(cornerRadius: 23).stroke(.white.opacity(0.075)))
     }
 
     @ViewBuilder
@@ -411,7 +411,7 @@ struct Home: View {
         }
         .padding(.vertical, 5).padding(.horizontal, 10)
         .background(selected ? accent.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 15))
-        .service(RoundedRectangle(cornerRadius: 15).stroke(selected ? accent.opacity(0.27) : .clear))
+        .overlay(RoundedRectangle(cornerRadius: 15).stroke(selected ? accent.opacity(0.27) : .clear))
         .padding(.horizontal, 7).padding(.vertical, 2)
     }
 }

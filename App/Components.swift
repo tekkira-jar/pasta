@@ -40,7 +40,7 @@ struct PowerButton: View {
                 Circle().stroke(color.opacity(0.15), lineWidth: 1).frame(width: 154, height: 154)
                 Circle().fill(LinearGradient(colors: connected ? [color, Style.ice] : [Color(red: 0.105, green: 0.20, blue: 0.31), Style.panel],
                                              startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .service(Circle().stroke(color.opacity(0.7), lineWidth: 1.8))
+                    .overlay(Circle().stroke(color.opacity(0.7), lineWidth: 1.8))
                     .frame(width: 134, height: 134)
                     .shadow(color: color.opacity(connected ? 0.4 : 0.15), radius: 19)
                 if pending && !reduceMotion {
