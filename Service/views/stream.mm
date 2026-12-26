@@ -5270,7 +5270,6 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     self.ringLayer.hidden        = YES;
-    }
     [CATransaction commit];
             [CATransaction begin];
             [CATransaction setDisableActions:YES];
@@ -5319,7 +5318,7 @@ CLEAR_BOXES:
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Assist: точная поза камеры рендера + доворот на выбранную кость.
+// Camera: точная поза камеры рендера.
 //
 // Всё, что здесь используется, сверено с dump.cs (16.09.2026):
 //   PlayerController +0x60  readonly CCEFHEDAGAGAGAG — сетевой state аима
