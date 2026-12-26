@@ -22,7 +22,7 @@
 #import "SBSAccessibilityWindowHostingController.h"
 #import "UIWindow+Private.h"
 
-#import "../esp/drawing_view/esp.h"
+#import "../drawing_view/esp.h"
 #import "UIView+SecureView.h"
 
 
