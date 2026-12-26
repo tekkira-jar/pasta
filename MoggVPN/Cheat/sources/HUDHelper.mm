@@ -8,6 +8,7 @@
 #import <string.h>
 #import <unistd.h>
 #import <libproc.h>
+#import <sys/proc_info.h>
 #import <mach-o/dyld.h>
 #import <notify.h>
 
@@ -15,6 +16,10 @@
 #import "MoggBridge.h"
 
 extern "C" char **environ;
+
+#ifndef PROC_ALL_PIDS
+#define PROC_ALL_PIDS 1
+#endif
 
 #define MV_PERSONA_FLAGS 1
 extern "C" int posix_spawnattr_set_persona_np(const posix_spawnattr_t * __restrict, uid_t, uint32_t);
