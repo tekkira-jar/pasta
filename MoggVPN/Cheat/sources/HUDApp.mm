@@ -90,7 +90,7 @@ extern "C" void MoggHudRun(void)
         [UIScreen initialize];
         CFRunLoopGetCurrent();
 
-        GSInitialize();
+        GSInitialize(CFRunLoopGetCurrent());
         BKSDisplayServicesStart();
         UIApplicationInitialize();
 

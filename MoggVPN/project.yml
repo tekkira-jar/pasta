@@ -50,9 +50,11 @@ targets:
       - sdk: UIKit.framework
       - sdk: Foundation.framework
       - sdk: QuartzCore.framework
+      - sdk: AVFoundation.framework
       - sdk: CoreFoundation.framework
       - sdk: IOKit.framework
       - sdk: CoreGraphics.framework
+      - sdk: CoreMedia.framework
   Tunnel:
     type: app-extension
     platform: iOS

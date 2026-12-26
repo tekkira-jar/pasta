@@ -16,7 +16,7 @@ void *BKSHIDEventRegisterEventCallback(void (*)(void *, void *, IOHIDServiceRef,
 void UIApplicationInstantiateSingleton(id aclass);
 void UIApplicationInitialize();
 void BKSDisplayServicesStart();
-void GSInitialize();
+void GSInitialize(CFRunLoopRef runLoop);
 void GSEventInitialize(Boolean registerPurple);
 void GSEventPopRunLoopMode(CFStringRef mode);
 void GSEventPushRunLoopMode(CFStringRef mode);
