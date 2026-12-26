@@ -4,7 +4,7 @@
 // ================================================================================
 
 //
-//  MVEventBridge.mm
+//  TSEventFetcher.mm
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -13,8 +13,6 @@
 #import <dlfcn.h>
 #import <string.h>
 #import <CoreFoundation/CoreFoundation.h>
-#import <objc/message.h>
-#include "obfusheader.h"
 #import "TSEventFetcher.h"
 #import "UIEvent+Private.h"
 #import "UITouch-KIFAdditions.h"
@@ -28,13 +26,13 @@ static CFRunLoopSourceRef _source = NULL;
 static UITouch *toRemove = nil;
 static UITouch *toStationarify = nil;
 
-static void __MVEventBridgeCallback(void *info)
+static void __TSEventFetcherCallback(void *info)
 {
   static UIApplication *app = [UIApplication sharedApplication];
-  UIEvent *event = ((id(*)(id,SEL))objc_msgSend)(app, sel_registerName(OBF("_touchesEvent")));
+  UIEvent *event = [app _touchesEvent];
   
   // to retain objects from being released
-  ((void(*)(id,SEL))objc_msgSend)(event, sel_registerName(OBF("_clearTouches")));
+  [event _clearTouches];
 
   NSArray *myAry = _safeTouchAry;
   for (UITouch *aTouch in myAry)
@@ -51,43 +49,41 @@ static void __MVEventBridgeCallback(void *info)
       break;
     }
 
-    ((void(*)(id,SEL,id,BOOL))objc_msgSend)(event, sel_registerName(OBF("_addTouch:forDelayedDelivery:")), aTouch, NO);
+    [event _addTouch:aTouch forDelayedDelivery:NO];
   }
 
   [app sendEvent:event];
 }
 
-@implementation MVEventBridge
+@implementation TSEventFetcher
 
-+ (void)mvStart
++ (void)load
 {
-  static dispatch_once_t onceToken;
-  dispatch_once(&onceToken, ^{
-    _livingTouchAry = [[NSMutableArray alloc] init];
-    _touchAry = [[NSMutableArray alloc] init];
+  _livingTouchAry = [[NSMutableArray alloc] init];
+  _touchAry = [[NSMutableArray alloc] init];
+  
+  for (NSInteger i = 0; i < 100; i++)
+  {
+    UITouch *touch = [[UITouch alloc] initTouch];
+    [touch setPhaseAndUpdateTimestamp:UITouchPhaseEnded];
+    [_touchAry addObject:touch];
+  }
 
-    for (NSInteger i = 0; i < 100; i++)
-    {
-      UITouch *touch = [[UITouch alloc] initNewTouch];
-      [touch mvSetPhase:UITouchPhaseEnded];
-      [_touchAry addObject:touch];
-    }
-
-    CFRunLoopSourceContext context;
-    memset(&context, 0, sizeof(CFRunLoopSourceContext));
-    context.perform = __MVEventBridgeCallback;
-
-    _source = CFRunLoopSourceCreate(kCFAllocatorDefault, -2, &context);
-    CFRunLoopRef loop = CFRunLoopGetMain();
-    CFRunLoopAddSource(loop, _source, kCFRunLoopCommonModes);
-  });
+  CFRunLoopSourceContext context;
+  memset(&context, 0, sizeof(CFRunLoopSourceContext));
+  context.perform = __TSEventFetcherCallback;
+  
+  // content of context is copied
+  _source = CFRunLoopSourceCreate(kCFAllocatorDefault, -2, &context);
+  CFRunLoopRef loop = CFRunLoopGetMain();
+  CFRunLoopAddSource(loop, _source, kCFRunLoopCommonModes);
 }
 
-+ (NSInteger)mvSend:(NSInteger)eventId
-                   at:(CGPoint)coordinate
-                phase:(UITouchPhase)phase
-                  win:(UIWindow *)window
-                 view:(UIView *)view
++ (NSInteger)receiveAXEventID:(NSInteger)eventId
+           atGlobalCoordinate:(CGPoint)coordinate
+               withTouchPhase:(UITouchPhase)phase
+                     inWindow:(UIWindow *)window
+                       onView:(UIView *)view
 {
   BOOL deleted = NO;
   UITouch *touch = nil;
@@ -108,7 +104,7 @@ static void __MVEventBridgeCallback(void *info)
     touch = toStationarify;
     toStationarify = nil;
     if (touch.phase == UITouchPhaseBegan)
-      [touch mvSetPhase:UITouchPhaseStationary];
+      [touch setPhaseAndUpdateTimestamp:UITouchPhaseStationary];
   }
 
   eventId -= 1;
@@ -122,7 +118,7 @@ static void __MVEventBridgeCallback(void *info)
   {
     if (phase == UITouchPhaseEnded || phase == UITouchPhaseCancelled)
       return deleted;
-    touch = [[UITouch alloc] initAt:coordinate win:window view:view];
+    touch = [[UITouch alloc] initAtPoint:coordinate inWindow:window onView:view];
     [_livingTouchAry addObject:touch];
     [_touchAry setObject:touch atIndexedSubscript:eventId];
     needsCopy = YES;
@@ -131,10 +127,10 @@ static void __MVEventBridgeCallback(void *info)
   {
     // Первый Moved сразу применяем: раньше он выбрасывался, и пан-жест в HUD
     // не получал движения в начале протяжки — меню не таскалось.
-    [touch mvMoveTo:coordinate];
+    [touch setLocationInWindow:coordinate];
   }
 
-  [touch mvSetPhase:phase];
+  [touch setPhaseAndUpdateTimestamp:phase];
   
   if (needsCopy)
   {

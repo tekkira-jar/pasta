@@ -15,5 +15,5 @@
 
 #import <UIKit/UIKit.h>
 
-@interface MVMainApplication : UIApplication
+@interface HUDMainApplication : UIApplication
 @end

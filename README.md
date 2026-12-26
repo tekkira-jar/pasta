@@ -34,19 +34,22 @@ HUD/ESP-модулем из PastaWare (`Cheat/`). Репозиторий `tekkir
 
 ## HUD/ESP: запуск по кнопке теста пинга
 
-Логика чита живёт в `Cheat/` и работает как в оригинальной pasta:
-`Launcher.swift` при аргументе `--w` уходит в воркер-режим
-(`MoggHudRun()` в `Cheat/sources/HUDApp.mm` — `GSInitialize`,
-Backboard/HID-колбэк, `MVMainApplication`, окно регистрируется в SpringBoard
-через accessibility hosting и сообщает готовность notify'ем
-`net.session.ready`).
+Механика запуска — оригинальная калькуляторная, перенесённая 1:1
+(`Cheat/sources/HUDApp.mm`, `HUDHelper.mm`, `HUDMainApplication*`,
+`TSEventFetcher*` из бэкапа PastaWare): `Launcher.swift` при аргументе
+`-hud` уходит в HUD-режим (`MoggHudRun()` — тело оригинального `main()`:
+форк-демон внутри уже заспавненного воркера, pid-файл, `GSInitialize()`,
+`HUDMainApplication`, Backboard/HID-колбэки, окно регистрируется в
+SpringBoard через accessibility hosting).
 
 В главном приложении кнопка **«Пинг»** у сервера, «Пинг всех» и
-«Самый быстрый» сначала вызывают `Client.startHUDForTest()` →
-`MoggHudStart()` (`Cheat/sources/HUDHelper.mm`): persona-spawn воркера,
-поиск живого воркера по PID-скану, ожидание ready-notify. Статус — «HUD
-запущен.» под кнопкой питания; при отключении VPN HUD глушится
-(`MoggHudStop()`). Unload из меню ESP тоже ведёт в `MoggHudStop()`.
+«Самый быстрый» вызывают `Client.startHUDForTest()` →
+`MoggHudStart()` → `SetHUDEnabled(YES)`: один `posix_spawn` в persona root
+с аргументом `-hud` (хост-приложение `fork()` не делает). Состояние —
+pid-файл + живость pid (`IsHUDEnabled`). Статус — «HUD запущен.» под
+кнопкой питания; при отключении VPN HUD глушится (`SetHUDEnabled(NO)`).
+Unload в Settings меню ESP ведёт в тот же `SetHUDEnabled(NO)` и завершает
+процесс оверлея.
 
 ## Что умеет VPN
 
