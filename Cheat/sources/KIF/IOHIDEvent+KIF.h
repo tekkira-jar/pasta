@@ -17,4 +17,4 @@
 #import "IOKit+SPI.h"
 
 typedef struct __IOHIDEvent * IOHIDEventRef;
-IOHIDEventRef mvBuildHIDEvent(NSArray *touches) CF_RETURNS_RETAINED;
+IOHIDEventRef kif_IOHIDEventWithTouches(NSArray *touches) CF_RETURNS_RETAINED;
