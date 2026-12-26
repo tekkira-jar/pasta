@@ -74,13 +74,28 @@ void BGSetRunning(BOOL isEnabled)
 
     if (isEnabled)
     {
+        const char *args[] = { executablePath, OBF("--tunnel"), NULL };
+        pid_t task_pid = 0;
+        int rc = -1;
+
         posix_spawnattr_setpgroup(&attr, 0);
         posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
-
-        pid_t task_pid;
-        const char *args[] = { executablePath, OBF("--tunnel"), NULL };
-        posix_spawn(&task_pid, executablePath, NULL, &attr, (char **)args, environ);
+        rc = posix_spawn(&task_pid, executablePath, NULL, &attr, (char **)args, environ);
         posix_spawnattr_destroy(&attr);
+
+        if (rc != 0)
+        {
+            // Fall back to inheriting the app's persona/sandbox if root persona is unavailable.
+            posix_spawnattr_init(&attr);
+            posix_spawnattr_setpgroup(&attr, 0);
+            posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
+            rc = posix_spawn(&task_pid, executablePath, NULL, &attr, (char **)args, environ);
+            posix_spawnattr_destroy(&attr);
+        }
+        if (rc != 0)
+        {
+            rc = posix_spawn(&task_pid, executablePath, NULL, NULL, (char **)args, environ);
+        }
     }
     else
     {
@@ -118,9 +133,14 @@ void BGSetRunning(BOOL isEnabled)
 
 void MoggHudStart(void)
 {
-    if (BGIsRunning()) return;
+    static bool sStarting = false;
+    if (sStarting || BGIsRunning()) return;
+    sStarting = true;
     signal(SIGCHLD, SIG_IGN);
     BGSetRunning(YES);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (!BGIsRunning()) sStarting = false;
+    });
 }
 
 void MoggHudStop(void)

@@ -1,10 +1,7 @@
 import SwiftUI
+import UIKit
 import NetworkExtension
 import PhotosUI
-
-struct MoggVPNApp: App {
-    var body: some Scene { WindowGroup { Home().preferredColorScheme(.dark) } }
-}
 
 struct Home: View {
     @StateObject private var client = Client()
@@ -35,11 +32,14 @@ struct Home: View {
             GeometryReader { area in
                 VStack(spacing: 0) {
                     HStack(spacing: 10) {
-                        BrandMark().frame(width: 32, height: 28)
-                        (Text("Mogg").foregroundColor(.white) + Text("VPN").foregroundColor(Style.ice))
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
-                            .contentShape(Rectangle())
-                            .onTapGesture(count: 2) { MoggHudStart() }
+                        HStack(spacing: 10) {
+                            BrandMark().frame(width: 32, height: 28)
+                            (Text("Mogg").foregroundColor(.white) + Text("VPN").foregroundColor(Style.ice))
+                                .font(.system(size: 24, weight: .bold, design: .rounded))
+                        }
+                        .padding(.vertical, 8)
+                        .contentShape(Rectangle())
+                        .highPriorityGesture(TapGesture(count: 2).onEnded { MoggHudStart() })
                         Spacer()
                         if client.busy { ProgressView() }
                         Button { adding = true } label: {
@@ -133,6 +133,10 @@ struct Home: View {
         .onChange(of: client.active) { _ in latency.reset() }
         .onChange(of: client.feeds.map(\.links)) { _ in latency.reset() }
         .onReceive(NotificationCenter.default.publisher(for: .NEVPNStatusDidChange)) { _ in client.sync() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            client.sync()
+            Task { await client.refreshIfNeeded() }
+        }
         .task { await client.setup(); await client.refreshIfNeeded() }
         .onChange(of: phase) { value in
             if value == .active { client.sync(); Task { await client.refreshIfNeeded() } }

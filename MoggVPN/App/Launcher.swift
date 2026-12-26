@@ -1,4 +1,4 @@
-import SwiftUI
+import UIKit
 
 @main struct Launcher {
     static func main() {
@@ -6,6 +6,6 @@ import SwiftUI
             MoggHudRun()
             exit(0)
         }
-        MoggVPNApp.main()
+        _ = UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(MVAppDelegate.self))
     }
 }
