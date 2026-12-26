@@ -40,7 +40,7 @@ struct PowerButton: View {
                 Circle().stroke(color.opacity(0.15), lineWidth: 1).frame(width: 154, height: 154)
                 Circle().fill(LinearGradient(colors: connected ? [color, Style.ice] : [Color(red: 0.105, green: 0.20, blue: 0.31), Style.panel],
                                              startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .overlay(Circle().stroke(color.opacity(0.7), lineWidth: 1.8))
+                    .service(Circle().stroke(color.opacity(0.7), lineWidth: 1.8))
                     .frame(width: 134, height: 134)
                     .shadow(color: color.opacity(connected ? 0.4 : 0.15), radius: 19)
                 if pending && !reduceMotion {
@@ -59,10 +59,8 @@ struct PowerButton: View {
 struct PingButton: View {
     @ObservedObject var latency: Latency
     let link: String
-    var onPingTest: (() -> Void)? = nil
     var body: some View {
-        // Одиночный тап — только замер пинга. Двойной тап — замер + тихий
-        // запуск оверлея (onPingTest), без каких-либо пометок в интерфейсе.
+        // Тап по кнопке — только замер задержки.
         Group {
             switch latency.readings[link] {
             case .loading: ProgressView().controlSize(.small)
@@ -78,14 +76,13 @@ struct PingButton: View {
             .background(.white.opacity(0.06), in: Capsule())
             .frame(minHeight: 44).contentShape(Rectangle())
             .onTapGesture(count: 2) {
-                onPingTest?()
                 latency.measure([link])
             }
             .onTapGesture(count: 1) {
                 latency.measure([link])
             }
             .accessibilityAddTraits(.isButton)
-            .accessibilityHint("Нажмите, чтобы измерить задержку TCP. Двойное нажатие запускает оверлей.")
+            .accessibilityHint("Нажмите, чтобы измерить задержку TCP для этого сервера")
     }
 }
 

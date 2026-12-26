@@ -6,7 +6,7 @@
 // ================================================================================
 
 //
-//  OverlayApplication.mm
+//  ServiceApplication.mm
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -21,13 +21,13 @@
 #import "pac_helper.h"
 #import "UIEventFetcher.h"
 #import "UIEventDispatcher.h"
-#import "OverlayApplication.h"
+#import "ServiceApplication.h"
 #import "UIApplication+Private.h"
-#ifndef NOTIFY_DESTROY_OVERLAY
-#define NOTIFY_DESTROY_OVERLAY "dev.metaware.external.destroyOverlay"
+#ifndef NOTIFY_DESTROY_SVC
+#define NOTIFY_DESTROY_SVC "dev.metaware.external.svcEnd"
 #endif
 
-@implementation OverlayApplication
+@implementation ServiceApplication
 
 - (instancetype)init
 {
@@ -35,7 +35,7 @@
     {
         {
             int outToken;
-            notify_register_dispatch(NOTIFY_DESTROY_OVERLAY, &outToken, dispatch_get_main_queue(), ^(int token) {
+            notify_register_dispatch(NOTIFY_DESTROY_SVC, &outToken, dispatch_get_main_queue(), ^(int token) {
                 notify_cancel(token);
                 [self terminateWithSuccess];
             });

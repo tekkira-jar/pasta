@@ -6,7 +6,7 @@
 // ================================================================================
 
 //
-//  OverlayApplicationDelegate.mm
+//  ServiceApplicationDelegate.mm
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -16,8 +16,8 @@
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 
-#import "OverlayApplicationDelegate.h"
-#import "OverlayWindow.h"
+#import "ServiceApplicationDelegate.h"
+#import "ServiceWindow.h"
 
 #import "SBSAccessibilityWindowHostingController.h"
 #import "UIWindow+Private.h"
@@ -26,11 +26,11 @@
 #import "UIView+SecureView.h"
 
 
-@interface OverlayContainerViewController : UIViewController
+@interface ServiceContainerViewController : UIViewController
 @property (nonatomic, strong) UIView *contentView;
 @end
 
-@implementation OverlayContainerViewController
+@implementation ServiceContainerViewController
 
 - (instancetype)init {
     self = [super init];
@@ -70,9 +70,9 @@
 }
 @end
 
-#pragma mark - OverlayApplicationDelegate
+#pragma mark - ServiceApplicationDelegate
 
-@implementation OverlayApplicationDelegate {
+@implementation ServiceApplicationDelegate {
     SBSAccessibilityWindowHostingController *_windowHostingController;
 }
 
@@ -80,7 +80,7 @@
 {
     if (self = [super init])
     {
-        //log_debug(OS_LOG_DEFAULT, "- [OverlayApplicationDelegate init]");
+        //log_debug(OS_LOG_DEFAULT, "- [ServiceApplicationDelegate init]");
     }
     return self;
 }
@@ -115,21 +115,21 @@
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary <UIApplicationLaunchOptionsKey, id> *)launchOptions
 {
-    //log_debug(OS_LOG_DEFAULT, "- [OverlayApplicationDelegate application:%{public}@ didFinishLaunchingWithOptions:%{public}@]", application, launchOptions);
+    //log_debug(OS_LOG_DEFAULT, "- [ServiceApplicationDelegate application:%{public}@ didFinishLaunchingWithOptions:%{public}@]", application, launchOptions);
 
-    OverlayContainerViewController *container = [[OverlayContainerViewController alloc] init];
+    ServiceContainerViewController *container = [[ServiceContainerViewController alloc] init];
 
     StreamSurfaceView *espView = [[StreamSurfaceView alloc] initWithFrame:container.contentView.bounds];
     espView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [container.contentView addSubview:espView];
     espView.userInteractionEnabled = YES;
-    // Маска disableUpdateMask ставится в init StreamSurfaceView по ov_screenshot_safe.
+    // Маска disableUpdateMask ставится в init StreamSurfaceView по svc_screenshot_safe.
     // Сбрасывать тут нельзя: иначе оверлей виден на скриншотах и в записи
-    // при включённом Misc > Overlay.
+    // при включённом Misc > Service.
 
 
 
-    self.window = [[OverlayWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
+    self.window = [[ServiceWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
     [self.window setRootViewController:container];
 
     [self.window setWindowLevel:10000010.0];

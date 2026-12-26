@@ -30,5 +30,5 @@ struct ESPBox {
 - (void)stopRendering;
 @end
 
-// Оригинальные имена из калькуляторного бэкапа: делегат Overlay и OverlayApp
+// Оригинальные имена из калькуляторного бэкапа: делегат Service и ServiceApp
 // используют StreamSurfaceView/StreamPanelView, реализация живёт под новыми именами.

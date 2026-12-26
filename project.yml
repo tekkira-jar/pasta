@@ -32,12 +32,12 @@ targets:
         STRIP_STYLE: all
         GCC_SYMBOLS_PRIVATE_EXTERN: YES
         HEADER_SEARCH_PATHS:
-          - "$(SRCROOT)/Overlay/headers"
-          - "$(SRCROOT)/Overlay/helpers"
-          - "$(SRCROOT)/Overlay/unity_api"
-          - "$(SRCROOT)/Overlay/views"
-          - "$(SRCROOT)/Overlay/sources"
-          - "$(SRCROOT)/Overlay/sources/KIF"
+          - "$(SRCROOT)/Service/headers"
+          - "$(SRCROOT)/Service/helpers"
+          - "$(SRCROOT)/Service/unity_api"
+          - "$(SRCROOT)/Service/views"
+          - "$(SRCROOT)/Service/sources"
+          - "$(SRCROOT)/Service/sources/KIF"
         OTHER_LDFLAGS:
           - "$(inherited)"
           - "-Wl,-undefined,dynamic_lookup"
@@ -51,7 +51,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         # БЕЗ scene-манифеста: приложение запускается через UIApplicationMain +
-        # MVAppDelegate (легаси-lifecycle, как Overlay-воркер). Сгенерированный
+        # MVAppDelegate (легаси-lifecycle, как Service-воркер). Сгенерированный
         # пустой UIApplicationSceneManifest не создаёт сцену с нашим окном —
         # на устройстве это чёрный экран.
     dependencies:

@@ -7,7 +7,7 @@
 // ================================================================================
 
 //
-//  OverlayApplication.h
+//  ServiceApplication.h
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -15,5 +15,5 @@
 
 #import <UIKit/UIKit.h>
 
-@interface OverlayApplication : UIApplication
+@interface ServiceApplication : UIApplication
 @end

@@ -7,7 +7,7 @@
 // ================================================================================
 
 //
-//  OverlayWindow.h
+//  ServiceWindow.h
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -17,7 +17,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface OverlayWindow : UIWindow
+@interface ServiceWindow : UIWindow
 @end
 
 NS_ASSUME_NONNULL_END

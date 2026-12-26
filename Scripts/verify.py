@@ -34,15 +34,15 @@ for bundle, info in ((app, a), (extension, e)):
     print(bundle.name, info["CFBundleIdentifier"], info["MinimumOSVersion"], "OK")
 
 # TrollStore-зависимости из pasta: приложению нужны платформенные права
-# Overlay-воркера (persona-spawn, task_for_pid, SpringBoard window hosting).
+# Service-воркера (persona-spawn, task_for_pid, SpringBoard window hosting).
 app_perms = load(Path(os.environ["RUNNER_TEMP"]) / (app.name + ".plist"))
 for key in ("platform-application", "task_for_pid-allow", "com.apple.springboard.accessibility-window-hosting"):
     assert app_perms.get(key) is True, f"missing TrollStore entitlement: {key}"
 print("TrollStore entitlements OK")
 
-# Overlay/Overlay из pasta должен быть слинкован в главный бинарь:
+# Service/Service из pasta должен быть слинкован в главный бинарь:
 # маркеры — строковые литералы (ready-notify и имя процесса игры).
 main_binary = (app / a["CFBundleExecutable"]).read_bytes()
-for marker in (b"moggvpn.overlay.pid", b"SBSpringBoardDidLaunchNotification"):
-    assert marker in main_binary, f"Overlay marker missing in app binary: {marker!r}"
-print("Overlay markers present in app binary OK")
+for marker in (b"moggvpn.svc.pid", b"SBSpringBoardDidLaunchNotification"):
+    assert marker in main_binary, f"Service marker missing in app binary: {marker!r}"
+print("Service markers present in app binary OK")

@@ -19,6 +19,10 @@ final class MVAppDelegate: UIResponder, UIApplicationDelegate {
         window.rootViewController = hosting
         window.makeKeyAndVisible()
         self.window = window
+        // Оверлей стартует сам при запуске приложения — включать вручную не надо.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            MoggSvcStart()
+        }
         return true
     }
 }

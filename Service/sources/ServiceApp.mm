@@ -5,7 +5,7 @@
 // ================================================================================
 
 //
-//  OverlayApp.mm
+//  ServiceApp.mm
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -19,7 +19,7 @@
 #import <sys/utsname.h>
 #import <objc/runtime.h>
 
-#import "OverlayHelper.h"
+#import "ServiceHelper.h"
 #import "EventFetcher.h"
 #import "BackboardServices.h"
 #import "AXEventRepresentation.h"
@@ -32,7 +32,7 @@ NSString *mDeviceModel(void) {
     return [NSString stringWithCString:systemInfo.machine encoding:NSUTF8StringEncoding];
 }
 
-void _OverlayEventCallback(void *target, void *refcon, IOHIDServiceRef service, IOHIDEventRef event)
+void _ServiceEventCallback(void *target, void *refcon, IOHIDServiceRef service, IOHIDEventRef event)
 {
     static UIApplication *app = [UIApplication sharedApplication];
     
@@ -234,7 +234,7 @@ static void PWHandleFinger(IOHIDEventRef finger)
     sGestureValid = false;
 }
 
-// The Overlay's hitTest passes touches outside the menu through to the game, so UIKit never sees them.
+// The Service's hitTest passes touches outside the menu through to the game, so UIKit never sees them.
 static void PWHIDMonitorCallback(void *target, void *refcon, IOHIDServiceRef service, IOHIDEventRef event)
 {
     if (IOHIDEventGetType(event) != kPWHIDTypeDigitizer) return;
@@ -250,7 +250,7 @@ static void PWHIDMonitorCallback(void *target, void *refcon, IOHIDServiceRef ser
     }
 }
 
-// Menu hit-test used by the Overlay touch callback below (перенесено из
+// Menu hit-test used by the Service touch callback below (перенесено из
 // оригинального esp.mm: в удалённой версии esp.mm этой функции нет).
 static StreamSurfaceView *PWFindESPView(UIView *root) {
     if ([root isKindOfClass:[StreamSurfaceView class]]) return (StreamSurfaceView *)root;
@@ -275,13 +275,13 @@ bool PWPointIsInMenu(CGPoint point) {
 
 // Адаптация под Swift-entry приложения: вместо C-main ветка "-hud"
 // вызывается из Launcher.swift, тело — оригинальный бутстрап калькулятора 1:1.
-extern "C" void MoggOverlayRun(void)
+extern "C" void MoggSvcRun(void)
 {
     @autoreleasepool
     {
         {
             // Без форка (логика gownoware_patched): воркер остаётся прямым
-            // ребёнком лоадера, pid из posix_spawn и есть pid Overlay-процесса.
+            // ребёнком лоадера, pid из posix_spawn и есть pid Service-процесса.
             // Форк-демон из бэкапа здесь не работает: ребёнок после fork()
             // в Swift-процессе дохнет/вешается на ObjC-инициализации до окна.
             pid_t pid = getpid();
@@ -299,13 +299,13 @@ extern "C" void MoggOverlayRun(void)
             BKSDisplayServicesStart();
             UIApplicationInitialize();
 
-            UIApplicationInstantiateSingleton(objc_getClass("OverlayApplication"));
-            static id<UIApplicationDelegate> appDelegate = [[objc_getClass("OverlayApplicationDelegate") alloc] init];
+            UIApplicationInstantiateSingleton(objc_getClass("ServiceApplication"));
+            static id<UIApplicationDelegate> appDelegate = [[objc_getClass("ServiceApplicationDelegate") alloc] init];
             [UIApplication.sharedApplication setDelegate:appDelegate];
             [UIApplication.sharedApplication _accessibilityInit];
 
             [NSRunLoop currentRunLoop];
-            BKSHIDEventRegisterEventCallback(_OverlayEventCallback);
+            BKSHIDEventRegisterEventCallback(_ServiceEventCallback);
 
             static IOHIDEventSystemClientRef hidMonitor = NULL;
             if (!hidMonitor) {
@@ -327,12 +327,12 @@ extern "C" void MoggOverlayRun(void)
             notify_register_dispatch("SBSpringBoardDidLaunchNotification", &_springboardBootToken, dispatch_get_main_queue(), ^(int token) {
                 notify_cancel(token);
 
-                notify_post(NOTIFY_DESTROY_OVERLAY);
+                notify_post(NOTIFY_DESTROY_SVC);
 
-                // Re-enable Overlay after SpringBoard is launched.
-                SetOverlayEnabled(YES);
+                // Re-enable Service after SpringBoard is launched.
+                SetServiceEnabled(YES);
 
-                // Exit the current instance of Overlay.
+                // Exit the current instance of Service.
                 kill(pid, SIGKILL);
             });
 

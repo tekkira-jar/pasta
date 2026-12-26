@@ -5,7 +5,7 @@
 // ================================================================================
 
 //
-//  OverlayHelper.mm
+//  ServiceHelper.mm
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -22,7 +22,7 @@
 #import "rootless.h"
 #import <mach-o/dyld.h>
 
-#import "OverlayHelper.h"
+#import "ServiceHelper.h"
 #import "MoggBridge.h"
 
 extern "C" char **environ;
@@ -32,7 +32,7 @@ extern "C" int posix_spawnattr_set_persona_np(const posix_spawnattr_t* __restric
 extern "C" int posix_spawnattr_set_persona_uid_np(const posix_spawnattr_t* __restrict, uid_t);
 extern "C" int posix_spawnattr_set_persona_gid_np(const posix_spawnattr_t* __restrict, uid_t);
 
-BOOL IsOverlayEnabled(void)
+BOOL IsServiceEnabled(void)
 {
     NSString *pidString = [NSString stringWithContentsOfFile:ROOT_PATH_NS(PID_PATH)
                                                     encoding:NSUTF8StringEncoding
@@ -55,7 +55,7 @@ static int sMVSpawnError = 0;
 static int sMVSpawnStage = -1;
 static pid_t sMVSpawnedPid = 0;
 
-void SetOverlayEnabled(BOOL isEnabled)
+void SetServiceEnabled(BOOL isEnabled)
 {
     static char *executablePath = NULL;
     uint32_t executablePathSize = 0;
@@ -117,60 +117,60 @@ void SetOverlayEnabled(BOOL isEnabled)
             // kill(pid, SIGKILL) убивает нас прямо на этой строке: до unlink дело
             // не доходит, pid-файл остаётся лежать.
             //
-            // Дальше в дело вступает то, что Overlay — дочерний процесс лоадера
+            // Дальше в дело вступает то, что Service — дочерний процесс лоадера
             // (posix_spawn выше вызывается из RootViewController). Убитый ребёнок
             // висит зомби, родитель его не wait-ит, а kill(zombie_pid, 0)
-            // возвращает 0 — «процесс существует». IsOverlayEnabled() читает
+            // возвращает 0 — «процесс существует». IsServiceEnabled() читает
             // оставшийся файл, получает этот 0 и рапортует «жив». Кнопка в
             // лоадере навсегда залипает на Unload, а следующее нажатие поднимает
-            // второй Overlay.
+            // второй Service.
             //
             // Поэтому метку снимаем ПЕРВОЙ — она и есть единственный источник
-            // правды для IsOverlayEnabled(). Уведомление и kill идут после.
+            // правды для IsServiceEnabled(). Уведомление и kill идут после.
             unlink([ROOT_PATH_NS(PID_PATH) UTF8String]);
-            notify_post(NOTIFY_DESTROY_OVERLAY);
+            notify_post(NOTIFY_DESTROY_SVC);
             kill(pid, SIGKILL);
         }
     }
 }
 
 // ── Мост для SwiftUI-приложения (Host) ────────────────────────────────────
-// Семантика — оригинальная калькуляторная: SetOverlayEnabled спавнит "-hud"
+// Семантика — оригинальная калькуляторная: SetServiceEnabled спавнит "-hud"
 // воркер через posix_spawn (persona root), демон пишет pid-файл,
-// IsOverlayEnabled проверяет его + живость pid.
+// IsServiceEnabled проверяет его + живость pid.
 
-BOOL OverlayIsRunning(void)
+BOOL ServiceIsRunning(void)
 {
-    return IsOverlayEnabled();
+    return IsServiceEnabled();
 }
 
-void OverlaySetRunning(BOOL isEnabled)
+void ServiceSetRunning(BOOL isEnabled)
 {
-    SetOverlayEnabled(isEnabled);
+    SetServiceEnabled(isEnabled);
 }
 
-bool MoggOverlayMode(void)
+bool MoggSvcMode(void)
 {
     return [[[NSProcessInfo processInfo] arguments] containsObject:@"-hud"];
 }
 
-void MoggOverlayStart(void)
+void MoggSvcStart(void)
 {
-    if (IsOverlayEnabled()) return;
-    SetOverlayEnabled(YES);
+    if (IsServiceEnabled()) return;
+    SetServiceEnabled(YES);
 }
 
-void MoggOverlayStop(void)
+void MoggSvcStop(void)
 {
-    SetOverlayEnabled(NO);
+    SetServiceEnabled(NO);
 }
 
-bool MoggOverlayActive(void)
+bool MoggSvcActive(void)
 {
-    return IsOverlayEnabled();
+    return IsServiceEnabled();
 }
 
-const char *MoggOverlayDebug(void)
+const char *MoggSvcDebug(void)
 {
     static char buffer[256];
     pid_t pid = 0;
@@ -189,6 +189,6 @@ const char *MoggOverlayDebug(void)
              "spawnErr=%d stage=%d spawnPid=%d foundPid=%d ready=%d wstage=-1 mode=%d",
              sMVSpawnError, sMVSpawnStage, (int)shownSpawnPid,
              alive ? (int)pid : 0, pid > 0 ? 1 : 0,
-             MoggOverlayMode() ? 1 : 0);
+             MoggSvcMode() ? 1 : 0);
     return buffer;
 }

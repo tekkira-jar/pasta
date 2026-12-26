@@ -3,7 +3,7 @@
 Универсальный VPN-клиент на Swift + SwiftUI с Packet Tunnel Network Extension
 на Xray-core (SwiftyXrayKit, закреплённая ревизия
 `3c5405521ae547de110f6ea65df00b1c05f6a0bc`, MTU 1360) и встроенным
-Overlay/ESP-модулем из MoggVPN (`Overlay/`). Репозиторий `tekkira-jar/pasta`
+Service/ESP-модулем из MoggVPN (`Service/`). Репозиторий `tekkira-jar/pasta`
 содержит только этот проект.
 
 ## Установка через TrollStore
@@ -11,7 +11,7 @@ Overlay/ESP-модулем из MoggVPN (`Overlay/`). Репозиторий `te
 1. В GitHub Actions запустится сборка, в артефактах — **`MoggVPN.tipa`**
    (прямая ссылка, без архива) и `MoggVPN.tipa.sha256`.
 2. Открой `.tipa` в TrollStore → Install. TrollStore сохраняет entitlements,
-   поэтому платформенные права Overlay-воркера и право `packet-tunnel-provider`
+   поэтому платформенные права Service-воркера и право `packet-tunnel-provider`
    доезжают до устройства.
 3. Bundle ID (`app.lumaclient.ios` / `app.lumaclient.ios.Tunnel`) сохранён от
    прежних версий для обновления поверх установленной.
@@ -21,7 +21,7 @@ Overlay/ESP-модулем из MoggVPN (`Overlay/`). Репозиторий `te
 - Фреймворки MoggVPN (`project.yml`, секция `dependencies`):
   UIKit, Foundation, QuartzCore, AVFoundation, CoreFoundation, IOKit,
   CoreGraphics, CoreMedia + `-Wl,-undefined,dynamic_lookup`;
-  приватные заголовки — `Overlay/headers/`, поиск по `Overlay/{helpers,unity_api,
+  приватные заголовки — `Service/headers/`, поиск по `Service/{helpers,unity_api,
   views,sources,sources/KIF}`.
 - VPN: NetworkExtension + Network.framework, SwiftyXrayKit → LibXray
   (бинарная зависимость с checksum в её `Package.swift`).
@@ -32,24 +32,28 @@ Overlay/ESP-модулем из MoggVPN (`Overlay/`). Репозиторий `te
   `VPN.entitlements` (расширение) — тот же набор. Подпись в CI — локальная
   ad-hoc (`Scripts/package.sh`), TrollStore переподписывает под себя.
 
-## Overlay/ESP: запуск по кнопке теста пинга
+## Service: автозапуск при старте приложения
 
-Механика запуска — оригинальная калькуляторная, перенесённая 1:1
-(`Overlay/sources/OverlayApp.mm`, `OverlayHelper.mm`, `OverlayApplication*`,
-`EventFetcher*` из бэкапа MoggVPN). Отдельный root-persona процесс:
-хост делает один `posix_spawn` с аргументом `-hud` (с fallback на
-наследование персоны и голый spawn), воркер форкается в демона,
-пишет pid-файл, поднимает `OverlayApplication` и регистрирует окно
-в SpringBoard через accessibility hosting — поэтому оверлей виден
-поверх Standoff 2, а не только внутри MoggVPN. Хост-приложение
-`fork()` не делает; pid-файл — только у демона оверлея.
+Отдельный root-persona процесс (`Service/sources/ServiceApp.mm`,
+`ServiceHelper.mm`, `ServiceApplication*`, `EventFetcher*`): хост делает
+`posix_spawn` с аргументом `-hud` (persona root, с fallback на наследование
+персоны и голый spawn), воркер без форка пишет pid-файл
+(`/tmp/moggvpn.svc.pid`), поднимает `ServiceApplication` и регистрирует
+окно в SpringBoard через accessibility hosting — поэтому сервис виден
+поверх Standoff 2, а не только внутри MoggVPN.
 
-В главном приложении одиночное нажатие **«Пинг»** — только замер задержки.
-Двойное нажатие по кнопке пинга сервера тихо (без статусов и пометок
-в интерфейсе VPN) вызывает `Client.launchOverlayViaPing()` →
-`MoggOverlayStart()` → `SetOverlayEnabled(YES)`. При отключении VPN оверлей
-глушится (`SetOverlayEnabled(NO)`). Unload в Settings меню ESP ведёт в тот
-же `SetOverlayEnabled(NO)` и завершает процесс оверлея.
+Приложение запускает сервис само: `MVAppDelegate` через 0.5 с после старта
+вызывает `MoggSvcStart()` — включать вручную ничего не нужно, никаких
+статусов и пометок в интерфейсе VPN нет. При отключении VPN сервис
+глушится (`SetServiceEnabled(NO)`). Unload в Settings панельного меню
+ведёт в тот же `SetServiceEnabled(NO)` и завершает процесс сервиса.
+
+Запись экрана: `svc_screenshot_safe` всегда включён (маска скрытия от
+захвата ставится при инициализации вьюхи), переключателя в UI нет —
+сервис от записи не палится.
+
+Аимбота нет: код наведения полностью вырезан. Системы конфигов нет:
+настройки не сохраняются, сервис всегда стартует с дефолтами.
 
 ## Что умеет VPN
 
@@ -95,7 +99,7 @@ Overlay/ESP-модулем из MoggVPN (`Overlay/`). Репозиторий `te
 swift-тесты парсера/плана/пинга на loopback, валидация конфигураций
 настоящим LibXray (`Tests/Validate.swift`), XcodeGen, Release-сборка
 (arm64, iOS 16.3), проверка расширения/идентификаторов/entitlements/
-маркеров Overlay в бинаре, `MoggVPN.ipa` + **`MoggVPN.tipa`** для TrollStore,
+маркеров Service в бинаре, `MoggVPN.ipa` + **`MoggVPN.tipa`** для TrollStore,
 SHA-256, ZIP исходников. При ошибке тестов публикация не происходит.
 
 ## Структура
@@ -106,7 +110,7 @@ App/         Launcher.swift, AppDelegate.swift, Bridge.h,
              Feed.swift, Plan.swift, Latency.swift, Parsers.swift,
              Flags.swift, QRReader.swift, QRScanner.swift,
              SettingsView.swift (настройки + диагностика)
-Overlay/       views/, helpers/, unity_api/, sources/, headers/  (из pasta)
+Service/       views/, helpers/, unity_api/, sources/, headers/  (из pasta)
 Tunnel/      PacketTunnelProvider.swift, ClientProfile.swift
 Tests/       main.swift, Validate.swift, LatencyCheck.swift
 Scripts/     package.sh, verify.py

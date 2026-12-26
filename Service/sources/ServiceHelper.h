@@ -6,7 +6,7 @@
 // ================================================================================
 
 //
-//  OverlayHelper.h
+//  ServiceHelper.h
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -14,13 +14,13 @@
 
 #import <Foundation/Foundation.h>
 
-#ifndef NOTIFY_DESTROY_OVERLAY
-#define NOTIFY_DESTROY_OVERLAY "dev.metaware.external.destroyOverlay"
+#ifndef NOTIFY_DESTROY_SVC
+#define NOTIFY_DESTROY_SVC "dev.metaware.external.svcEnd"
 #endif
 
-BOOL IsOverlayEnabled(void);
-void SetOverlayEnabled(BOOL isEnabled);
+BOOL IsServiceEnabled(void);
+void SetServiceEnabled(BOOL isEnabled);
 
 // Обёртки для переписанного tt.mm из pasta (Unload в Settings меню ESP).
-BOOL OverlayIsRunning(void);
-void OverlaySetRunning(BOOL isEnabled);
+BOOL ServiceIsRunning(void);
+void ServiceSetRunning(BOOL isEnabled);

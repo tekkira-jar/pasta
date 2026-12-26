@@ -1,8 +1,8 @@
-// tt.mm — compact UIKit overlay menu.
+// tt.mm — compact UIKit service menu.
 
 #import "panel.h"
 #import "stream.h"
-#import "../sources/OverlayHelper.h"
+#import "../sources/ServiceHelper.h"
 #include "obfusheader.h"
 
 static const CGFloat kMVScale       = 0.9;
@@ -32,36 +32,32 @@ static UIColor *MVSidebarBackground(void)
 static void MVApplyVisualDefaults(void)
 {
     // Only three visual features are exposed by this menu: Box, HP, Name.
-    ov_box_outline   = false;
-    ov_box_fill      = false;
-    ov_box_corner    = false;
-    ov_box_style     = 0;
-    ov_box_3d        = false;
-    ov_box_3d_corner = false;
-    ov_line_enabled  = false;
-    ov_line_outline  = false;
-    ov_snapline      = false;
-    ov_skeleton_enabled     = false;
-    ov_weapon_enabled       = false;
-    ov_weapon_icon_enabled  = false;
-    ov_name_outline         = false;
-    ov_health_bar_outline   = false;
-    ov_invisible  = false;
-    ov_addscore   = false;
-    ov_inf_ammo   = false;
-    ov_no_spread  = false;
-    ov_air_jump   = false;
-    ov_fast_knife = false;
-    ov_bunny_hop  = false;
-    ov_wallshot   = false;
-    ov_fire_rate  = false;
-    assist_enabled        = false;
-    assist_triggerbot     = false;
-    assist_knife_bot      = false;
-    assist_fov_visible    = false;
-    ov_rcs_enabled       = false;
+    svc_box_outline   = false;
+    svc_box_fill      = false;
+    svc_box_corner    = false;
+    svc_box_style     = 0;
+    svc_box_3d        = false;
+    svc_box_3d_corner = false;
+    svc_line_enabled  = false;
+    svc_line_outline  = false;
+    svc_snapline      = false;
+    svc_skeleton_enabled     = false;
+    svc_weapon_enabled       = false;
+    svc_weapon_icon_enabled  = false;
+    svc_name_outline         = false;
+    svc_health_bar_outline   = false;
+    svc_invisible  = false;
+    svc_addscore   = false;
+    svc_inf_ammo   = false;
+    svc_no_spread  = false;
+    svc_air_jump   = false;
+    svc_fast_knife = false;
+    svc_bunny_hop  = false;
+    svc_wallshot   = false;
+    svc_fire_rate  = false;
+    svc_rcs_enabled       = false;
     viewmodel_enabled     = false;
-    ov_team_check        = true;
+    svc_team_check        = true;
 }
 
 #pragma mark - Toggle row
@@ -397,40 +393,40 @@ static void MVApplyVisualDefaults(void)
     CGFloat rowW = contentW - MV(40.0);
     CGFloat rowY = MV(72.0);
 
-    _boxRow = [[MVMenuRow alloc] initWithTitle:@(OBF("Box")) on:ov_box_enabled];
+    _boxRow = [[MVMenuRow alloc] initWithTitle:@(OBF("Box")) on:svc_box_enabled];
     _boxRow.frame = CGRectMake(rowX, rowY, rowW, MV(kMVRowH));
     _boxRow.onChange = ^(BOOL on) {
-        ov_box_enabled = on;
+        svc_box_enabled = on;
         if (on) {
-            ov_box_outline = false;
-            ov_box_fill = false;
-            ov_box_corner = false;
-            ov_box_style = 0;
-            ov_box_3d = false;
+            svc_box_outline = false;
+            svc_box_fill = false;
+            svc_box_corner = false;
+            svc_box_style = 0;
+            svc_box_3d = false;
         }
     };
     [_visualPage addSubview:_boxRow];
 
-    _hpRow = [[MVMenuRow alloc] initWithTitle:@(OBF("HP")) on:(ov_health_enabled || ov_health_bar_enabled)];
+    _hpRow = [[MVMenuRow alloc] initWithTitle:@(OBF("HP")) on:(svc_health_enabled || svc_health_bar_enabled)];
     _hpRow.frame = CGRectMake(rowX, rowY + MV(kMVRowH + kMVRowGap), rowW, MV(kMVRowH));
     _hpRow.onChange = ^(BOOL on) {
-        ov_health_enabled = on;
-        ov_health_bar_enabled = on;
-        ov_health_bar_outline = false;
+        svc_health_enabled = on;
+        svc_health_bar_enabled = on;
+        svc_health_bar_outline = false;
     };
     [_visualPage addSubview:_hpRow];
 
-    _nameRow = [[MVMenuRow alloc] initWithTitle:@(OBF("Name")) on:ov_name_enabled];
+    _nameRow = [[MVMenuRow alloc] initWithTitle:@(OBF("Name")) on:svc_name_enabled];
     _nameRow.frame = CGRectMake(rowX, rowY + 2.0 * MV(kMVRowH + kMVRowGap), rowW, MV(kMVRowH));
     _nameRow.onChange = ^(BOOL on) {
-        ov_name_enabled = on;
+        svc_name_enabled = on;
     };
     [_visualPage addSubview:_nameRow];
 
     _unloadButton = [[MVMenuAction alloc] initWithTitle:@(OBF("Unload"))];
     _unloadButton.frame = CGRectMake(rowX, MV(78.0), rowW, MV(46.0));
     _unloadButton.onTap = ^{
-        OverlaySetRunning(NO);
+        ServiceSetRunning(NO);
     };
     [_settingsPage addSubview:_unloadButton];
 

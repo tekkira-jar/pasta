@@ -14,7 +14,6 @@ import NetworkExtension
     private var connecting = false
     private var reachedConnected = false
     @Published var refreshNotice = ""
-    private var overlayBusy = false
     @Published private(set) var favorites = Set<String>()
     @Published private(set) var connectedSince: Date?
     @Published var dnsChoice = UserDefaults.standard.string(forKey: "dnsChoice") ?? "cloudflare" {
@@ -114,29 +113,6 @@ import NetworkExtension
         var next = feeds
         next[index].title = String(trimmed.prefix(100))
         do { try save(next) } catch { self.error = "Не удалось переименовать подписку: ошибка локального сохранения." }
-    }
-
-    /// Тихий запуск оверлея по двойному нажатию кнопки пинга:
-    /// никаких статусов и ошибок в UI VPN не выводится.
-    func launchOverlayViaPing() {
-        guard !overlayBusy else { return }
-        overlayBusy = true
-        MoggOverlayStart()
-        Task { [weak self] in
-            guard let self else { return }
-            // Регистрация окна в SpringBoard может занять несколько секунд:
-            // ждём до 10 с, на ~3.5 с повторяем старт (если воркер мёртв,
-            // MoggOverlayStart заспавнит заново; если жив — выйдет по PID-скану).
-            var started = MoggOverlayActive()
-            var attempts = 0
-            while !started && attempts < 100 {
-                try? await Task.sleep(nanoseconds: 100_000_000)
-                attempts += 1
-                if attempts == 35 { MoggOverlayStart() }
-                started = MoggOverlayActive()
-            }
-            self.overlayBusy = false
-        }
     }
 
     func diagnosticExtensionID() -> String { tunnelID ?? "не найдено" }
@@ -306,7 +282,7 @@ import NetworkExtension
         if active {
             wantConnected = false
             requestedStop = true
-            MoggOverlayStop()
+            MoggSvcStop()
             manager.connection.stopVPNTunnel()
             return
         }

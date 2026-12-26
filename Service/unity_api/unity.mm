@@ -230,7 +230,7 @@ Vector3 WorldToScreen(Vector3 object, SO2_Matrix mat, CGFloat ScreenWidth, CGFlo
 
     float camX = ScreenWidth / 2.0f;
     float camY = ScreenHeight / 2.0f;
-    // Our overlay is UIKit TOP-LEFT (y down) and the box gate at esp.mm requires
+    // Our service is UIKit TOP-LEFT (y down) and the box gate at esp.mm requires
     // screenFoot.y > screenHead.y. The projection we read at native+0xB0 is
     // GL-style (clip Y grows with world-up), so the screen-down mapping needs the
     // MINUS flip here. A PLUS (Axiom's sub_100312E8C uses it in its own coordinate

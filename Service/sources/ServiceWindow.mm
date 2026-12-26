@@ -5,15 +5,15 @@
 // ================================================================================
 
 //
-//  OverlayWindow.mm
+//  ServiceWindow.mm
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
 //
 
-#import "OverlayWindow.h"
+#import "ServiceWindow.h"
 
-@implementation OverlayWindow
+@implementation ServiceWindow
 
 + (BOOL)_isSystemWindow { return YES; }
 - (BOOL)_isWindowServerHostingManaged { return NO; }

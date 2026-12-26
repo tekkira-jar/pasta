@@ -8,12 +8,12 @@
 
 // Defaults for building outside Theos:
 //  - install prefix: empty (rootful). Rootless builds set "/var/jb".
-//  - Overlay pid file shared by the writer (OverlayApp) and the reader (OverlayHelper).
+//  - Service pid file shared by the writer (ServiceApp) and the reader (ServiceHelper).
 #ifndef THEOS_PACKAGE_INSTALL_PREFIX
 #define THEOS_PACKAGE_INSTALL_PREFIX ""
 #endif
 #ifndef PID_PATH
-#define PID_PATH "/tmp/moggvpn.overlay.pid"
+#define PID_PATH "/tmp/moggvpn.svc.pid"
 #endif
 
 #ifdef XINA_SUPPORT // Only define this for rootful compilations that need support for xina

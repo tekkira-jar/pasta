@@ -3,7 +3,7 @@ set -euo pipefail
 app=Payload/MoggVPN.app
 ext="$app/PlugIns/Tunnel.appex"
 plist="$app/Info.plist"
-# The overlay is a separate plugin process; no background-audio keepalive is used.
+# The service is a separate plugin process; no background-audio keepalive is used.
 /usr/libexec/PlistBuddy -c "Delete :UIBackgroundModes" "$plist" >/dev/null 2>&1 || true
 plutil -lint "$plist"
 for bundle in "$ext" "$app"; do

@@ -13,14 +13,13 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Check pinned core revision and Overlay wiring
+      - name: Check pinned core revision and Service wiring
         run: |
           grep -q "3c5405521ae547de110f6ea65df00b1c05f6a0bc" project.yml
-          grep -q "MoggOverlayStart" App/Client.swift
-          grep -q "launchOverlayViaPing" App/HomeView.swift App/Client.swift
+          grep -q "MoggSvcStart" App/AppDelegate.swift App/Client.swift
           grep -q "onTapGesture(count: 2)" App/Components.swift
           test -f App.entitlements
-          test -d Overlay/sources
+          test -d Service/sources
       - name: Check subscriptions, parsers and plan math
         run: |
           xcodebuild -version

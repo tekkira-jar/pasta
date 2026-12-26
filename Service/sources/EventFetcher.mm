@@ -125,7 +125,7 @@ static void __EventFetcherCallback(void *info)
   }
   else
   {
-    // Первый Moved сразу применяем: раньше он выбрасывался, и пан-жест в Overlay
+    // Первый Moved сразу применяем: раньше он выбрасывался, и пан-жест в Service
     // не получал движения в начале протяжки — меню не таскалось.
     [touch setLocationInWindow:coordinate];
   }
