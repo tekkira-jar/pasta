@@ -12,6 +12,8 @@
 //
 
 #import <notify.h>
+#import <signal.h>
+#import <unistd.h>
 #import "rootless.h"
 #import <mach-o/dyld.h>
 #import <sys/utsname.h>
@@ -257,6 +259,22 @@ int main(int argc, char *argv[])
 
         if (strcmp(argv[1], "-hud") == 0)
         {
+            // Двойной форк: HUD отрывается от лоадера. Убиение Калькулятора
+            // из многозадачности сносит всё дерево его процессов, а демон
+            // после перепривязки к launchd вне этого дерева и продолжает
+            // работать. Остановка — только Unload (pid-файл + SIGKILL).
+            pid_t daemonizeFork = fork();
+            if (daemonizeFork > 0) {
+                _exit(0); // промежуточный родитель: лоадер с SIG_IGN его репит
+            }
+            if (daemonizeFork == 0) {
+                setsid();
+                signal(SIGHUP, SIG_IGN);
+                signal(SIGTERM, SIG_IGN);
+                // pid-файл ниже пишет уже демон: getpid() — его пид.
+            }
+            // fork не удался: продолжаем инпроцессно, как раньше.
+
             pid_t pid = getpid();
 
             NSString *pidString = [NSString stringWithFormat:@"%d", pid];

@@ -4500,7 +4500,14 @@ static void NcBgProbe(CGFloat w, CGFloat h) {
     if (!task || !unity_base) return;
     uint64_t probeT0 = NcNowUs();
 
-    if (g_ncUnity != unity_base) {
+    // Перечитывать классы не только при смене базы: если HUD стартовал раньше
+    // игры, первое чтение попадает в загрузку игры, когда Il2Cpp ещё не
+    // зарегистрировал типы, — слоты нулевые. Без повторного чтения кэш
+    // навсегда мёртв, и оверлей не работает, пока игру не перезапустят.
+    if (g_ncUnity != unity_base ||
+        g_ncJugKlass < 0x1000000 ||
+        g_ncCamKlass < 0x1000000 ||
+        (g_ncYdeKlass < 0x1000000 && g_ncBwtKlass < 0x1000000)) {
         g_ncUnity = unity_base;
         g_ncJugKlass = Read<mach_vm_address_t>(unity_base + NC_JUG_RVA, task);
         g_ncBwtKlass = Read<mach_vm_address_t>(unity_base + NC_BWT_RVA, task);
@@ -4768,6 +4775,20 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                 so2_pidCheckedMs = 0;
             }
         }
+        // Перепроверка пида раз в 2 с: игра могла перезапуститься с новым
+        // пидом, а старый порт ещё какое-то время отвечает. Нашли другой
+        // живой пид — сбрасываем привязку, резолв ниже подхватит свежий.
+        static uint64_t so2_pidRecheckMs = 0;
+        if (nowMs - so2_pidRecheckMs >= 2000u) {
+            so2_pidRecheckMs = nowMs;
+            pid_t freshPid = get_pid_by_name("Standoff2");
+            if (freshPid > 0 && freshPid != so2_pid) {
+                so2_pid = freshPid;
+                cached_so2_task = 0;
+                cached_unity_base = 0;
+                g_ncUnity = 0;
+            }
+        }
     } else if (nowMs - so2_pidCheckedMs >= 1000u) {
         so2_pid = get_pid_by_name("Standoff2");
         so2_pidCheckedMs = nowMs;
@@ -4819,7 +4840,10 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
 
         // 1.0.0: klass pointers are TypeInfo RVAs (script.json *_TypeInfo).
         // Re-resolved when UnityFramework base changes (game restart/update).
-        if (g_ncUnity != unity_base && !NcProbeFresh()) {
+        if ((g_ncUnity != unity_base ||
+             g_ncJugKlass < 0x1000000 ||
+             g_ncCamKlass < 0x1000000 ||
+             (g_ncYdeKlass < 0x1000000 && g_ncBwtKlass < 0x1000000)) && !NcProbeFresh()) {
             g_ncUnity = unity_base;
             g_ncJugKlass = Read<mach_vm_address_t>(unity_base + NC_JUG_RVA, so2_task);
             g_ncBwtKlass = Read<mach_vm_address_t>(unity_base + NC_BWT_RVA, so2_task);
