@@ -255,11 +255,11 @@ import NetworkExtension
 
             if current == .connected {
                 MoggHudStart()
-                try? await Task.sleep(nanoseconds: 2_800_000_000)
+                try? await Task.sleep(nanoseconds: 400_000_000)
                 if MoggHudActive() {
                     lastFailure = ""
                 } else {
-                    lastFailure = "VPN подключён, но HUD не запустился. Проверьте права запуска и PID-файл HUD."
+                    lastFailure = "VPN подключён, но HUD не запустился."
                 }
                 return
             }

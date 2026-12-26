@@ -4,6 +4,7 @@
 #import "HUDMainApplicationDelegate.h"
 #import "TSEventFetcher.h"
 #import "HUDMainWindow.h"
+#import "MoggBridge.h"
 
 #import "SBSAccessibilityWindowHostingController.h"
 #import "UIWindow+Private.h"
@@ -55,7 +56,10 @@
 @end
 
 @interface MVMainAppDelegate ()
+@property (nonatomic, strong) MVContainerController *container;
+@property (nonatomic, strong) RenderSurfaceView *espView;
 - (void)setupScene:(UIWindowScene *)scene;
+- (void)teardownScene;
 @end
 
 @interface MVSceneDelegate : UIResponder <UIWindowSceneDelegate>
@@ -122,11 +126,13 @@
     _readyState = YES;
 
     MVContainerController *container = [[MVContainerController alloc] init];
+    self.container = container;
 
     RenderSurfaceView *espView = [[RenderSurfaceView alloc] initWithFrame:container.contentView.bounds];
     espView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [container.contentView addSubview:espView];
     espView.userInteractionEnabled = YES;
+    self.espView = espView;
 
     MVWindow *window = [[MVWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
     if (scene) {
@@ -160,6 +166,33 @@
 #pragma clang diagnostic pop
 }
 
+- (void)teardownScene
+{
+    if (self.espView) {
+        [self.espView stopRendering];
+        self.espView = nil;
+    }
+    self.container = nil;
+
+    UIWindow *oldWindow = self.window;
+    if (oldWindow) {
+        [oldWindow setHidden:YES];
+        [oldWindow resignKeyWindow];
+        oldWindow.rootViewController = nil;
+        self.window = nil;
+
+        for (UIWindow *window in [UIApplication sharedApplication].windows) {
+            if (window != oldWindow && !window.hidden) {
+                [window makeKeyAndVisible];
+                break;
+            }
+        }
+    }
+
+    _windowHostingController = nil;
+    _readyState = NO;
+}
+
 - (UISceneConfiguration *)application:(UIApplication *)application configurationForConnectingSceneSession:(UISceneSession *)connectingSceneSession options:(UISceneConnectionOptions *)options API_AVAILABLE(ios(13.0))
 {
     UISceneConfiguration *configuration = [[UISceneConfiguration alloc] initWithName:@"Default" sessionRole:connectingSceneSession.role];
@@ -184,3 +217,86 @@
 }
 
 @end
+
+#pragma mark - In-process overlay
+
+static MVMainAppDelegate *sInProcessHudDelegate = nil;
+
+static UIWindowScene *MVHudFindWindowScene(void)
+{
+    UIWindowScene *fallback = nil;
+    for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+        UIWindowScene *windowScene = (UIWindowScene *)scene;
+        if (windowScene.activationState == UISceneActivationStateForegroundActive) {
+            return windowScene;
+        }
+        if (!fallback) {
+            fallback = windowScene;
+        }
+    }
+
+    if (!fallback) {
+        id<UIApplicationDelegate> appDelegate = [UIApplication sharedApplication].delegate;
+        if ([appDelegate respondsToSelector:@selector(window)]) {
+            UIWindow *hostWindow = [(id)appDelegate window];
+            if ([hostWindow isKindOfClass:[UIWindow class]]) {
+                fallback = hostWindow.windowScene;
+            }
+        }
+    }
+    return fallback;
+}
+
+bool MVHudAttach(void)
+{
+    if (![NSThread isMainThread]) {
+        __block bool result = false;
+        dispatch_sync(dispatch_get_main_queue(), ^{
+            result = MVHudAttach();
+        });
+        return result;
+    }
+
+    if (sInProcessHudDelegate && sInProcessHudDelegate.window) {
+        return true;
+    }
+
+    UIWindowScene *scene = MVHudFindWindowScene();
+    if (!scene) return false;
+
+    MVMainAppDelegate *delegate = [[MVMainAppDelegate alloc] init];
+    [delegate setupScene:scene];
+    if (!delegate.window) return false;
+
+    sInProcessHudDelegate = delegate;
+    return true;
+}
+
+bool MVHudAttached(void)
+{
+    if (![NSThread isMainThread]) {
+        __block bool result = false;
+        dispatch_sync(dispatch_get_main_queue(), ^{
+            result = MVHudAttached();
+        });
+        return result;
+    }
+    return sInProcessHudDelegate != nil &&
+           sInProcessHudDelegate.window != nil &&
+           !sInProcessHudDelegate.window.isHidden;
+}
+
+void MVHudDetach(void)
+{
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            MVHudDetach();
+        });
+        return;
+    }
+
+    MVMainAppDelegate *delegate = sInProcessHudDelegate;
+    sInProcessHudDelegate = nil;
+    [delegate teardownScene];
+}

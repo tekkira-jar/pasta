@@ -27,4 +27,5 @@ struct ESPBox {
 
 - (instancetype)initWithFrame:(CGRect)frame;
 - (void)tickA;
+- (void)stopRendering;
 @end

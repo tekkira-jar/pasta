@@ -4221,6 +4221,20 @@ struct ESPBoxData {
     return nil;
 }
 
+- (void)stopRendering {
+    [self.tickLink invalidate];
+    self.tickLink = nil;
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [self.mPlayer pause];
+    self.mPlayer = nil;
+    [[AVAudioSession sharedInstance] setActive:NO
+                                   withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
+                                         error:nil];
+    [self.panelView removeFromSuperview];
+    self.panelView = nil;
+    [self resetMarks];
+}
+
 - (void)dealloc {
     [self.tickLink invalidate];
     self.tickLink = nil;
