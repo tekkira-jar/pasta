@@ -34,6 +34,8 @@ static int sHudReadyToken = 0;
 static int sMVSpawnError = 0;
 static int sMVSpawnStage = -1;
 static pid_t sMVSpawnPid = 0;
+static volatile int sMVWorkerStage = -1;
+static int sMVWorkerStageToken = 0;
 
 static const char *MVExecutablePath(void)
 {
@@ -89,9 +91,11 @@ static pid_t MVFindWorker(void)
     if (sMVWorkerPid > 0) {
         if (MVProcessIsWorker(sMVWorkerPid)) return sMVWorkerPid;
 
-        char pathBuf[4096] = {0};
-        if (proc_pidpath(sMVWorkerPid, pathBuf, sizeof(pathBuf)) <= 0 &&
-            (kill(sMVWorkerPid, 0) == 0 || errno == EPERM)) {
+        // Это наш собственный ребёнок из MVSpawnWorker: если он ещё жив
+        // (SIGCHLD игнорируется, мёртвые дети репаются ядром), совпадение
+        // пути не требуется — proc_pidpath может врать/отказывать на
+        // persona-процессах, а живой ребёнок и есть воркер.
+        if (kill(sMVWorkerPid, 0) == 0 || errno == EPERM) {
             return sMVWorkerPid;
         }
         sMVWorkerPid = 0;
@@ -134,6 +138,12 @@ static void MVEnsureReadyListener(void)
         notify_register_dispatch(NOTIFY_READY_HUD, &sHudReadyToken, dispatch_get_main_queue(), ^(int token) {
             (void)token;
             sHudReady = true;
+        });
+        notify_register_dispatch("net.session.wstage", &sMVWorkerStageToken, dispatch_get_main_queue(), ^(int token) {
+            uint64_t value = 0;
+            if (notify_get_state(token, &value) == NOTIFY_STATUS_OK) {
+                sMVWorkerStage = (int)value;
+            }
         });
     });
 }
@@ -224,6 +234,7 @@ void MoggHudStart(void)
     if (MVFindWorker() > 0) return;
 
     sHudReady = false;
+    sMVWorkerStage = -1;
     MVSpawnWorker();
 }
 
@@ -274,8 +285,8 @@ const char *MoggHudDebug(void)
     pid_t found = MVFindWorker();
     static char buffer[256];
     snprintf(buffer, sizeof(buffer),
-             "spawnErr=%d stage=%d spawnPid=%d foundPid=%d ready=%d mode=%d",
+             "spawnErr=%d stage=%d spawnPid=%d foundPid=%d ready=%d wstage=%d mode=%d",
              sMVSpawnError, sMVSpawnStage, (int)sMVSpawnPid, (int)found,
-             sHudReady ? 1 : 0, MoggHudMode() ? 1 : 0);
+             sHudReady ? 1 : 0, sMVWorkerStage, MoggHudMode() ? 1 : 0);
     return buffer;
 }

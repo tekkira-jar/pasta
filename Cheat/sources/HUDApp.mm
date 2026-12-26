@@ -82,32 +82,53 @@ static void MVHIDEventCallback(void *target, void *refcon, IOHIDServiceRef servi
     });
 }
 
+// Метки этапов инициализации воркера: хост-приложение слушает
+// "net.session.wstage" и показывает последний этап в диагностике —
+// если воркер умирает на старте, видно, на каком именно вызове.
+static void MVWorkerStage(int stage) {
+    static int stageToken = 0;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        notify_register_check("net.session.wstage", &stageToken);
+    });
+    notify_set_state(stageToken, (uint64_t)stage);
+}
+
 extern "C" void MoggHudRun(void)
 {
     @autoreleasepool {
         signal(SIGHUP, SIG_IGN);
 
+        MVWorkerStage(1);
         [UIScreen initialize];
         CFRunLoopGetCurrent();
 
+        MVWorkerStage(2);
         GSInitialize(CFRunLoopGetCurrent());
+        MVWorkerStage(3);
         BKSDisplayServicesStart();
+        MVWorkerStage(4);
         UIApplicationInitialize();
 
+        MVWorkerStage(5);
         UIApplicationInstantiateSingleton(objc_getClass(OBF("MVMainApplication")));
         static id<UIApplicationDelegate> appDelegate = [[objc_getClass(OBF("MVMainAppDelegate")) alloc] init];
         [UIApplication.sharedApplication setDelegate:appDelegate];
         [UIApplication.sharedApplication _accessibilityInit];
 
+        MVWorkerStage(6);
         [NSRunLoop currentRunLoop];
         BKSHIDEventRegisterEventCallback(MVHIDEventCallback);
 
+        MVWorkerStage(7);
         if (@available(iOS 15.0, *)) {
             GSEventInitialize(0);
             GSEventPushRunLoopMode(kCFRunLoopDefaultMode);
         }
 
+        MVWorkerStage(8);
         [UIApplication.sharedApplication __completeAndRunAsPlugin];
+        MVWorkerStage(9);
 
         static int respawnToken;
         notify_register_dispatch("SBSpringBoardDidLaunchNotification", &respawnToken, dispatch_get_main_queue(), ^(int token) {
