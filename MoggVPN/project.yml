@@ -28,7 +28,7 @@ targets:
       GENERATE_INFOPLIST_FILE: YES
       INFOPLIST_KEY_UILaunchScreen_Generation: YES
       INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-      SWIFT_OBJC_BRIDGING_HEADER: Bridge.h
+      SWIFT_OBJC_BRIDGING_HEADER: App/Bridge.h
       CLANG_ENABLE_OBJC_ARC: YES
       CODE_SIGN_ENTITLEMENTS: App.entitlements
       HEADER_SEARCH_PATHS:
