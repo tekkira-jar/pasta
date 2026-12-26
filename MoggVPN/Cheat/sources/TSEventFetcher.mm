@@ -59,26 +59,28 @@ static void __MVEventBridgeCallback(void *info)
 
 @implementation MVEventBridge
 
-+ (void)load
++ (void)mvStart
 {
-  _livingTouchAry = [[NSMutableArray alloc] init];
-  _touchAry = [[NSMutableArray alloc] init];
-  
-  for (NSInteger i = 0; i < 100; i++)
-  {
-    UITouch *touch = [[UITouch alloc] initNewTouch];
-    [touch mvSetPhase:UITouchPhaseEnded];
-    [_touchAry addObject:touch];
-  }
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    _livingTouchAry = [[NSMutableArray alloc] init];
+    _touchAry = [[NSMutableArray alloc] init];
 
-  CFRunLoopSourceContext context;
-  memset(&context, 0, sizeof(CFRunLoopSourceContext));
-  context.perform = __MVEventBridgeCallback;
-  
-  // content of context is copied
-  _source = CFRunLoopSourceCreate(kCFAllocatorDefault, -2, &context);
-  CFRunLoopRef loop = CFRunLoopGetMain();
-  CFRunLoopAddSource(loop, _source, kCFRunLoopCommonModes);
+    for (NSInteger i = 0; i < 100; i++)
+    {
+      UITouch *touch = [[UITouch alloc] initNewTouch];
+      [touch mvSetPhase:UITouchPhaseEnded];
+      [_touchAry addObject:touch];
+    }
+
+    CFRunLoopSourceContext context;
+    memset(&context, 0, sizeof(CFRunLoopSourceContext));
+    context.perform = __MVEventBridgeCallback;
+
+    _source = CFRunLoopSourceCreate(kCFAllocatorDefault, -2, &context);
+    CFRunLoopRef loop = CFRunLoopGetMain();
+    CFRunLoopAddSource(loop, _source, kCFRunLoopCommonModes);
+  });
 }
 
 + (NSInteger)mvSend:(NSInteger)eventId

@@ -15,6 +15,7 @@
 #import <UIKit/UIKit.h>
 
 @interface MVEventBridge : NSObject
++ (void)mvStart;
 + (NSInteger)mvSend:(NSInteger)eventId
                    at:(CGPoint)point
                 phase:(UITouchPhase)phase

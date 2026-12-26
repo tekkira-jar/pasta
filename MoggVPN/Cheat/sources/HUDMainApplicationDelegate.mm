@@ -2,6 +2,7 @@
 #import <objc/runtime.h>
 
 #import "HUDMainApplicationDelegate.h"
+#import "TSEventFetcher.h"
 #import "HUDMainWindow.h"
 
 #import "SBSAccessibilityWindowHostingController.h"
@@ -136,6 +137,7 @@
     [window setHidden:NO];
     [window makeKeyAndVisible];
     self.window = window;
+    [MVEventBridge mvStart];
 
     [container.view setNeedsLayout];
     [container.view layoutIfNeeded];

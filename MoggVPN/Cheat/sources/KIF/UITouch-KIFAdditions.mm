@@ -69,8 +69,11 @@ static inline void mvSetPtr(id o, const char *s, void *v) {
 
   NSArray *scenes =
       [[[UIApplication sharedApplication] connectedScenes] allObjects];
-
-  NSArray *windows = [[scenes objectAtIndex:0] windows];
+  NSArray *windows = nil;
+  if (scenes.count > 0)
+    windows = [[scenes objectAtIndex:0] windows];
+  if (windows.count == 0)
+    windows = [[UIApplication sharedApplication] windows];
   UIWindow *window = [windows lastObject];
   CGPoint point = CGPointMake(0, 0);
 
