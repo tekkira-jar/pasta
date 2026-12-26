@@ -1,0 +1,10 @@
+MoggVPN.xcodeproj/
+build/
+DerivedData/
+Payload/
+*.ipa
+*.ipa.sha256
+MoggVPN-source.zip
+*.xcuserstate
+xcuserdata/
+.DS_Store
