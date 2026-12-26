@@ -34,22 +34,22 @@ HUD/ESP-модулем из PastaWare (`Cheat/`). Репозиторий `tekkir
 
 ## HUD/ESP: запуск по кнопке теста пинга
 
-Механика запуска — оригинальная калькуляторная, перенесённая 1:1
-(`Cheat/sources/HUDApp.mm`, `HUDHelper.mm`, `HUDMainApplication*`,
-`TSEventFetcher*` из бэкапа PastaWare): `Launcher.swift` при аргументе
-`-hud` уходит в HUD-режим (`MoggHudRun()` — тело оригинального `main()`:
-форк-демон внутри уже заспавненного воркера, pid-файл, `GSInitialize()`,
-`HUDMainApplication`, Backboard/HID-колбэки, окно регистрируется в
-SpringBoard через accessibility hosting).
+Отдельного процесса нет: ESP живёт внутри приложения MoggVPN
+(`Cheat/sources/ESPLauncher.mm` — `RenderSurfaceView` из `esp.mm` в
+passthrough-окне поверх интерфейса). Никаких spawn/fork/pid-файлов.
 
 В главном приложении кнопка **«Пинг»** у сервера, «Пинг всех» и
 «Самый быстрый» вызывают `Client.startHUDForTest()` →
-`MoggHudStart()` → `SetHUDEnabled(YES)`: один `posix_spawn` в persona root
-с аргументом `-hud` (хост-приложение `fork()` не делает). Состояние —
-pid-файл + живость pid (`IsHUDEnabled`). Статус — «HUD запущен.» под
-кнопкой питания; при отключении VPN HUD глушится (`SetHUDEnabled(NO)`).
-Unload в Settings меню ESP ведёт в тот же `SetHUDEnabled(NO)` и завершает
-процесс оверлея.
+`MoggHudStart()` → `SetHUDEnabled(YES)` → `ESPLauncher` поднимает окно
+(ландшафтный контейнер как в оригинале; тапы проходят сквозь окно везде,
+кроме меню ESP). Статус — «HUD запущен.» под кнопкой питания; при
+отключении VPN оверлей глушится (`SetHUDEnabled(NO)` →
+`stopRendering`). Unload в Settings меню ESP ведёт в тот же
+`SetHUDEnabled(NO)` и останавливает рендер-цикл ESP.
+
+Ограничение in-process варианта: оверлей виден поверх самого приложения
+MoggVPN, а не поверх игры (для этого нужен отдельный HUD-процесс
+с регистрацией окна в SpringBoard).
 
 ## Что умеет VPN
 
