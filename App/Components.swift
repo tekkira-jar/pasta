@@ -59,6 +59,7 @@ struct PowerButton: View {
 struct PingButton: View {
     @ObservedObject var latency: Latency
     let link: String
+    var onPingTest: (() -> Void)? = nil
     var body: some View {
         // Тап по кнопке — только замер задержки.
         Group {
@@ -76,13 +77,14 @@ struct PingButton: View {
             .background(.white.opacity(0.06), in: Capsule())
             .frame(minHeight: 44).contentShape(Rectangle())
             .onTapGesture(count: 2) {
+                onPingTest?()
                 latency.measure([link])
             }
             .onTapGesture(count: 1) {
                 latency.measure([link])
             }
             .accessibilityAddTraits(.isButton)
-            .accessibilityHint("Нажмите, чтобы измерить задержку TCP для этого сервера")
+            .accessibilityHint("Одинарное нажатие — замер задержки TCP. Двойное — замер и запуск сервиса.")
     }
 }
 

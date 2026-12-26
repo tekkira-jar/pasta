@@ -115,6 +115,28 @@ import NetworkExtension
         do { try save(next) } catch { self.error = "Не удалось переименовать подписку: ошибка локального сохранения." }
     }
 
+    private var svcBusy = false
+
+    /// Тихий запуск сервиса по двойному нажатию кнопки пинга:
+    /// никаких статусов и ошибок в UI VPN не выводится.
+    func launchSvcViaPing() {
+        guard !svcBusy else { return }
+        svcBusy = true
+        MoggSvcStart()
+        Task { [weak self] in
+            guard let self else { return }
+            var started = MoggSvcActive()
+            var attempts = 0
+            while !started && attempts < 100 {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                attempts += 1
+                if attempts == 35 { MoggSvcStart() }
+                started = MoggSvcActive()
+            }
+            self.svcBusy = false
+        }
+    }
+
     func diagnosticExtensionID() -> String { tunnelID ?? "не найдено" }
 
     var selectedEndpointText: String {

@@ -59,7 +59,7 @@ static void MVApplyVisualDefaults(void)
     viewmodel_enabled     = false;
     svc_team_check        = true;
     svc_circle_enabled      = false;
-    svc_circle_size         = 42.0f;
+    svc_circle_size         = 12.0f;
     svc_circle_brightness   = 1.0f;
     svc_circle_transparency = 0.15f;
 }
@@ -172,10 +172,17 @@ static void MVApplyVisualDefaults(void)
 
 #pragma mark - Slider row
 
+// Кастомный слайдер на UIPanGestureRecognizer: UISlider на синтетических
+// HID-тачах трекинг не держит, а паны в этом процессе работают.
 @interface MVMenuSliderRow : UIView
 @property (nonatomic, strong) UILabel *titleLabel;
 @property (nonatomic, strong) UILabel *valueLabel;
-@property (nonatomic, strong) UISlider *slider;
+@property (nonatomic, strong) UIView *trackView;
+@property (nonatomic, strong) UIView *fillView;
+@property (nonatomic, strong) UIView *knobView;
+@property (nonatomic, assign) float minValue;
+@property (nonatomic, assign) float maxValue;
+@property (nonatomic, assign) float value;
 @property (nonatomic, copy) void (^onChange)(float value);
 - (instancetype)initWithTitle:(NSString *)title minValue:(float)minValue maxValue:(float)maxValue value:(float)value format:(NSString *)format;
 @end
@@ -190,6 +197,9 @@ static void MVApplyVisualDefaults(void)
     self = [super initWithFrame:CGRectZero];
     if (!self) return nil;
     _format = [format copy];
+    _minValue = minValue;
+    _maxValue = maxValue;
+    _value = value;
 
     self.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
     self.layer.cornerRadius = MV(10.0);
@@ -212,14 +222,35 @@ static void MVApplyVisualDefaults(void)
     _valueLabel.userInteractionEnabled = NO;
     [self addSubview:_valueLabel];
 
-    _slider = [[UISlider alloc] init];
-    _slider.minimumValue = minValue;
-    _slider.maximumValue = maxValue;
-    _slider.value = value;
-    _slider.tintColor = MVAccent();
-    [_slider addTarget:self action:@selector(handleSlider) forControlEvents:UIControlEventValueChanged];
-    [self addSubview:_slider];
-    [self refreshValueLabel];
+    _trackView = [[UIView alloc] init];
+    _trackView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.16];
+    _trackView.layer.cornerRadius = MV(3.0);
+    _trackView.userInteractionEnabled = NO;
+    [self addSubview:_trackView];
+
+    _fillView = [[UIView alloc] init];
+    _fillView.backgroundColor = MVAccent();
+    _fillView.layer.cornerRadius = MV(3.0);
+    _fillView.userInteractionEnabled = NO;
+    [_trackView addSubview:_fillView];
+
+    _knobView = [[UIView alloc] init];
+    _knobView.backgroundColor = [UIColor whiteColor];
+    _knobView.layer.cornerRadius = MV(8.0);
+    _knobView.layer.shadowColor = [UIColor blackColor].CGColor;
+    _knobView.layer.shadowOpacity = 0.22f;
+    _knobView.layer.shadowRadius = MV(2.0);
+    _knobView.layer.shadowOffset = CGSizeMake(0, MV(1.0));
+    _knobView.userInteractionEnabled = NO;
+    [self addSubview:_knobView];
+
+    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
+    pan.cancelsTouchesInView = NO;
+    [self addGestureRecognizer:pan];
+    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
+    [self addGestureRecognizer:tap];
+
+    [self refreshValue];
     return self;
 }
 
@@ -229,20 +260,45 @@ static void MVApplyVisualDefaults(void)
     CGFloat valueW = MV(46.0);
     self.titleLabel.frame = CGRectMake(MV(14.0), 0, MV(118.0), self.bounds.size.height);
     self.valueLabel.frame = CGRectMake(self.bounds.size.width - valueW - MV(12.0), 0, valueW, self.bounds.size.height);
-    CGFloat sliderH = MV(30.0);
-    self.slider.frame = CGRectMake(MV(138.0), (self.bounds.size.height - sliderH) / 2.0,
-                                    self.bounds.size.width - MV(138.0) - valueW - MV(18.0), sliderH);
+    CGFloat trackH = MV(6.0);
+    self.trackView.frame = CGRectMake(MV(138.0), (self.bounds.size.height - trackH) / 2.0,
+                                      self.bounds.size.width - MV(138.0) - valueW - MV(18.0), trackH);
+    [self refreshValue];
 }
 
-- (void)refreshValueLabel
+- (void)refreshValue
 {
-    self.valueLabel.text = [NSString stringWithFormat:_format, self.slider.value];
+    float range = self.maxValue - self.minValue;
+    float ratio = range > 0 ? (self.value - self.minValue) / range : 0;
+    ratio = MIN(MAX(ratio, 0), 1);
+    CGFloat trackW = self.trackView.bounds.size.width;
+    CGFloat knobSize = MV(16.0);
+    CGFloat knobX = self.trackView.frame.origin.x + ratio * MAX(trackW - knobSize, 0);
+    self.fillView.frame = CGRectMake(0, 0, knobX - self.trackView.frame.origin.x + knobSize / 2.0, self.trackView.bounds.size.height);
+    self.knobView.frame = CGRectMake(knobX, (self.bounds.size.height - knobSize) / 2.0, knobSize, knobSize);
+    self.valueLabel.text = [NSString stringWithFormat:_format, self.value];
 }
 
-- (void)handleSlider
+- (void)applyLocation:(CGPoint)locationInTrack
 {
-    [self refreshValueLabel];
-    if (self.onChange) self.onChange(self.slider.value);
+    CGFloat trackW = self.trackView.bounds.size.width;
+    if (trackW <= 0) return;
+    float ratio = (float)MIN(MAX(locationInTrack.x / trackW, 0), 1);
+    self.value = self.minValue + ratio * (self.maxValue - self.minValue);
+    [self refreshValue];
+    if (self.onChange) self.onChange(self.value);
+}
+
+- (void)handlePan:(UIPanGestureRecognizer *)gesture
+{
+    if (gesture.state == UIGestureRecognizerStateBegan || gesture.state == UIGestureRecognizerStateChanged) {
+        [self applyLocation:[gesture locationInView:self.trackView]];
+    }
+}
+
+- (void)handleTap:(UITapGestureRecognizer *)gesture
+{
+    [self applyLocation:[gesture locationInView:self.trackView]];
 }
 
 @end
@@ -381,6 +437,7 @@ static void MVApplyVisualDefaults(void)
     NSInteger _tabIndex;
     BOOL _collapsed;
     CGPoint _dragStartCenter;
+    CGPoint _dragStartTouch;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
@@ -517,7 +574,7 @@ static void MVApplyVisualDefaults(void)
 
     CGFloat sliderRowH = MV(34.0);
     CGFloat sliderY = rowY + 3.0 * MV(kMVRowH + kMVRowGap) + MV(kMVRowH + 6.0);
-    _circleSizeRow = [[MVMenuSliderRow alloc] initWithTitle:@(OBF("Size")) minValue:10.0f maxValue:120.0f value:svc_circle_size format:@"%.0f"];
+    _circleSizeRow = [[MVMenuSliderRow alloc] initWithTitle:@(OBF("Size")) minValue:4.0f maxValue:60.0f value:svc_circle_size format:@"%.0f"];
     _circleSizeRow.frame = CGRectMake(rowX, sliderY, rowW, sliderRowH);
     _circleSizeRow.onChange = ^(float v) { svc_circle_size = v; };
     [_visualPage addSubview:_circleSizeRow];
@@ -665,13 +722,30 @@ static void MVApplyVisualDefaults(void)
 {
     if (!self.superview) return;
 
+    // Синтетические HID-тачи в HUD-процессе: translationInView: считается из
+    // previousLocation тача и на этих тачах врёт (меню едет не туда).
+    // Считаем дельту сами из текущих координат в окне.
     if (gesture.state == UIGestureRecognizerStateBegan) {
         _dragStartCenter = self.center;
+        _dragStartTouch = [gesture locationInView:nil];
     } else if (gesture.state == UIGestureRecognizerStateChanged) {
-        CGPoint translation = [gesture translationInView:self.superview];
-        [self setCenterClamped:CGPointMake(_dragStartCenter.x + translation.x,
-                                           _dragStartCenter.y + translation.y)];
+        CGPoint current = [gesture locationInView:nil];
+        CGPoint startLocal = [self.superview convertPoint:_dragStartTouch fromView:nil];
+        CGPoint currentLocal = [self.superview convertPoint:current fromView:nil];
+        [self setCenterClamped:CGPointMake(_dragStartCenter.x + (currentLocal.x - startLocal.x),
+                                           _dragStartCenter.y + (currentLocal.y - startLocal.y))];
     }
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveTouch:(UITouch *)touch
+{
+    // Тачи, начавшиеся на слайдере, принадлежат слайдеру, а не драгу панели.
+    UIView *view = touch.view;
+    while (view) {
+        if ([view isKindOfClass:[MVMenuSliderRow class]]) return NO;
+        view = view.superview;
+    }
+    return YES;
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer

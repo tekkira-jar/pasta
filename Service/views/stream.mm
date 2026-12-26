@@ -107,7 +107,7 @@ volatile bool svc_screenshot_safe = true;
 // Режим круга на модели (вместо боксов): белый круг с настраиваемыми
 // размером, яркостью и прозрачностью.
 volatile bool  svc_circle_enabled     = false;
-volatile float svc_circle_size        = 42.0f;
+volatile float svc_circle_size        = 12.0f;
 volatile float svc_circle_brightness  = 1.0f;
 volatile float svc_circle_transparency = 0.15f;
 
