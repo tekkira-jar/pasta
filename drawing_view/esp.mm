@@ -4203,6 +4203,8 @@ struct ESPBoxData {
 - (void)layoutSubviews {
     [super layoutSubviews];
     if (self.superview) self.frame = self.superview.bounds;
+    // Переприменить secure-маску: подвьюхи/слои могли добавиться после init.
+    [self hideViewFromCapture:(BOOL)esp_screenshot_safe];
     // Градиентный слой рисует по своим границам, а не по пути маски, поэтому
     // при повороте экрана его надо растянуть заново — иначе полоса исчезает.
     CGSize s = [self.watermarkLabel sizeThatFits:CGSizeMake(360, 100)];
@@ -5698,6 +5700,8 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                                 barLayer.fillColor = [UIColor clearColor].CGColor;
                                 barLayer.lineWidth = 2.0;
                                 [self.layer addSublayer:barLayer];
+                                // Слой пула создан после init: сразу под secure-маску.
+                                [self hideViewFromCapture:(BOOL)esp_screenshot_safe];
                                 [self.hpBarLayerPool addObject:barLayer];
                             }
                             hpBarLayerIdx++;

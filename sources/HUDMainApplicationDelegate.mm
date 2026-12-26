@@ -22,7 +22,7 @@
 #import "SBSAccessibilityWindowHostingController.h"
 #import "UIWindow+Private.h"
 
-#import "../drawing_view/esp.h"
+#import "../esp/drawing_view/esp.h"
 #import "UIView+SecureView.h"
 
 
@@ -123,7 +123,9 @@
     espView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [container.contentView addSubview:espView];
     espView.userInteractionEnabled = YES;
-    [espView hideViewFromCapture:NO];
+    // Маска disableUpdateMask ставится в init ESP_View по esp_screenshot_safe.
+    // Сбрасывать тут нельзя: иначе оверлей виден на скриншотах и в записи
+    // при включённом Misc > Overlay.
 
 
 
