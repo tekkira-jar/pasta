@@ -128,16 +128,22 @@ import NetworkExtension
         lastFailure = ""
         MoggHudStart()
 
+        // Регистрация окна в SpringBoard может занять несколько секунд:
+        // ждём до 10 с, на ~3.5 с повторяем старт (если воркер уже мёртв,
+        // MoggHudStart заспавнит заново; если жив — выйдет по PID-скану).
         var started = MoggHudActive()
-        for _ in 0..<30 where !started {
+        var attempts = 0
+        while !started && attempts < 100 {
             try? await Task.sleep(nanoseconds: 100_000_000)
+            attempts += 1
+            if attempts == 35 { MoggHudStart() }
             started = MoggHudActive()
         }
 
         if started {
             hudStatus = "HUD запущен."
         } else {
-            lastFailure = "HUD не запустился."
+            lastFailure = "HUD не запустился.\n\(String(cString: MoggHudDebug()))"
         }
     }
 

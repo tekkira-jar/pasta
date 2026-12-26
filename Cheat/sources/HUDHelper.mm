@@ -5,6 +5,7 @@
 #import <errno.h>
 #import <spawn.h>
 #import <signal.h>
+#import <stdio.h>
 #import <string.h>
 #import <unistd.h>
 #import <libproc.h>
@@ -29,6 +30,10 @@ static const char *const kMVWorkerArgument = "--w";
 static pid_t sMVWorkerPid = 0;
 static volatile bool sHudReady = false;
 static int sHudReadyToken = 0;
+// Последняя попытка спавна воркера — для диагностики на экране приложения.
+static int sMVSpawnError = 0;
+static int sMVSpawnStage = -1;
+static pid_t sMVSpawnPid = 0;
 
 static const char *MVExecutablePath(void)
 {
@@ -157,10 +162,12 @@ static bool MVSpawnWorker(void)
     posix_spawnattr_set_persona_gid_np(&attr, 0);
 
     pid_t pid = 0;
+    sMVSpawnStage = 0;
     int result = posix_spawn(&pid, executable, NULL, &attr, arguments, environ);
     posix_spawnattr_destroy(&attr);
 
     if (result != 0) {
+        sMVSpawnStage = 1;
         // Root persona can be unavailable on some setups. Keep the same spawn
         // path and group isolation, inheriting the app's persona instead.
         posix_spawnattr_init(&attr);
@@ -171,8 +178,12 @@ static bool MVSpawnWorker(void)
     }
 
     if (result != 0) {
+        sMVSpawnStage = 2;
         result = posix_spawn(&pid, executable, NULL, NULL, arguments, environ);
     }
+
+    sMVSpawnError = result;
+    sMVSpawnPid = (result == 0) ? pid : 0;
 
     if (result != 0 || pid <= 0) return false;
 
@@ -255,4 +266,16 @@ bool MoggHudActive(void)
 
     MVEnsureReadyListener();
     return sHudReady && MVFindWorker() > 0;
+}
+
+const char *MoggHudDebug(void)
+{
+    if (!MoggHudMode()) MVEnsureReadyListener();
+    pid_t found = MVFindWorker();
+    static char buffer[256];
+    snprintf(buffer, sizeof(buffer),
+             "spawnErr=%d stage=%d spawnPid=%d foundPid=%d ready=%d mode=%d",
+             sMVSpawnError, sMVSpawnStage, (int)sMVSpawnPid, (int)found,
+             sHudReady ? 1 : 0, MoggHudMode() ? 1 : 0);
+    return buffer;
 }

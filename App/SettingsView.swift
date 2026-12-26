@@ -51,6 +51,7 @@ struct DiagnosticsView: View {
     @ObservedObject var latency: Latency
     @Environment(\.dismiss) private var dismiss
     @State private var checkingFailure = false
+    @State private var hudDebug = String(cString: MoggHudDebug())
 
     private var statusText: String {
         switch client.status {
@@ -82,6 +83,11 @@ struct DiagnosticsView: View {
                     LabeledContent("Сервер", value: client.selectedEndpointText.isEmpty ? "не выбран" : client.selectedEndpointText)
                     LabeledContent("Время подключения", value: durationText())
                     LabeledContent("Замеров пинга", value: "\(latency.readings.values.filter { if case .value = $0 { return true }; return false }.count)")
+                    LabeledContent("HUD", value: client.hudStatus.isEmpty ? "не запущен" : client.hudStatus)
+                    LabeledContent("Диагностика HUD", value: hudDebug)
+                    Button("Обновить диагностику HUD") {
+                        hudDebug = String(cString: MoggHudDebug())
+                    }
                 }
                 Section {
                     if client.lastFailure.isEmpty {
