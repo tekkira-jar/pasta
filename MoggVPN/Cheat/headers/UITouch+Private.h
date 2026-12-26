@@ -24,7 +24,7 @@
 - (void)setTimestamp:(NSTimeInterval)timestamp;
 - (void)setPhase:(UITouchPhase)touchPhase;
 - (void)setGestureView:(UIView *)view;
-- (void)_setLocationInWindow:(CGPoint)location
+- (void)_mvMoveTo:(CGPoint)location
                resetPrevious:(BOOL)resetPrevious;
 - (void)_setIsFirstTouchForView:(BOOL)firstTouchForView;
 - (void)_setIsTapToClick:(BOOL)isTapToClick;

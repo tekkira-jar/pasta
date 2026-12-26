@@ -726,9 +726,9 @@ static const int     kChipCols = 3;
     UIView             *_visualPage;
     UIView             *_pageB;
     UIView             *_miscPage;
-    RibbonPointGrid         *_boneGrid;
-    RibbonRadioGrid         *_snapGrid;
-    RibbonRadioGrid         *_boxStyleGrid;
+    RibbonPointGrid         *_ptGrid;
+    RibbonRadioGrid         *_pickGrid;
+    RibbonRadioGrid         *_styleGrid;
     NSInteger           _tab;
     BOOL                _collapsed;
     int                 _collapseGen;   // поколение анимации сворачивания
@@ -988,13 +988,13 @@ static const int     kChipCols = 3;
     y += kRowH + kRowGap;
     {
         CGFloat gridW = kContentW - kContentPad * 2.0f;
-        _boxStyleGrid = [[RibbonRadioGrid alloc]
+        _styleGrid = [[RibbonRadioGrid alloc]
             initWithTitles:@[ @(OBF("Box")), @(OBF("Corner")), @(OBF("Ticks")), @(OBF("3D")) ]
                      width:gridW index:esp_box_style];
-        _boxStyleGrid.frame = CGRectMake(kContentPad, y, gridW, _boxStyleGrid.frame.size.height);
-        _boxStyleGrid.onPick = ^(NSInteger idx) { esp_box_style = (int)idx; };
-        [page addSubview:_boxStyleGrid];
-        y += _boxStyleGrid.frame.size.height;
+        _styleGrid.frame = CGRectMake(kContentPad, y, gridW, _styleGrid.frame.size.height);
+        _styleGrid.onPick = ^(NSInteger idx) { esp_box_style = (int)idx; };
+        [page addSubview:_styleGrid];
+        y += _styleGrid.frame.size.height;
         y += kRowGap;
     }
     // Заливка включается и сама по себе: обводка не обязательна.
@@ -1013,14 +1013,14 @@ static const int     kChipCols = 3;
     [self addRow:@(OBF("Snapline"))   to:page atY:y on:esp_snapline          action:^(BOOL on) { esp_snapline = on; }];
     y += kRowH + kRowGap;
     // Откуда идёт линия. Плитки те же, что у сетки костей, но выбор один.
-    _snapGrid = [[RibbonRadioGrid alloc] initWithTitles:@[ @(OBF("Center")), @(OBF("Top")), @(OBF("Bottom")) ]
+    _pickGrid = [[RibbonRadioGrid alloc] initWithTitles:@[ @(OBF("Center")), @(OBF("Top")), @(OBF("Bottom")) ]
                                              width:(kContentW - kContentPad * 2.0f)
                                              index:esp_snapline_origin];
-    _snapGrid.frame = CGRectMake(kContentPad, y, kContentW - kContentPad * 2.0f,
-                                 _snapGrid.frame.size.height);
-    _snapGrid.onPick = ^(NSInteger idx) { esp_snapline_origin = (int)idx; };
-    [page addSubview:_snapGrid];
-    y += _snapGrid.frame.size.height;
+    _pickGrid.frame = CGRectMake(kContentPad, y, kContentW - kContentPad * 2.0f,
+                                 _pickGrid.frame.size.height);
+    _pickGrid.onPick = ^(NSInteger idx) { esp_snapline_origin = (int)idx; };
+    [page addSubview:_pickGrid];
+    y += _pickGrid.frame.size.height;
     y += kRowGap;
     // Health Bar — снова в меню: геометрия вынесена в hfs.mm и тянется из
     // рабочего старого исходника (oldsrc).
@@ -1081,11 +1081,11 @@ static const int     kChipCols = 3;
     if (boneMask == 0) boneMask = 1;
     aimbot_bone_mask = (int)boneMask;
 
-    _boneGrid = [[RibbonPointGrid alloc] initWithTitles:bones width:gridW mask:boneMask];
-    _boneGrid.frame = CGRectMake(kContentPad, y, gridW, _boneGrid.frame.size.height);
-    _boneGrid.onMaskChange = ^(NSInteger mask) { aimbot_bone_mask = (int)mask; };
-    [page addSubview:_boneGrid];
-    y += _boneGrid.frame.size.height;
+    _ptGrid = [[RibbonPointGrid alloc] initWithTitles:bones width:gridW mask:boneMask];
+    _ptGrid.frame = CGRectMake(kContentPad, y, gridW, _ptGrid.frame.size.height);
+    _ptGrid.onMaskChange = ^(NSInteger mask) { aimbot_bone_mask = (int)mask; };
+    [page addSubview:_ptGrid];
+    y += _ptGrid.frame.size.height;
     y += kContentGap;
 
     // Тумблеры. Team Check включён по умолчанию — так его и оставляем: стрелять
@@ -1206,7 +1206,7 @@ static const int     kChipCols = 3;
     else if (idx == 1) page = _pageB;
     else if (idx == 2) page = _miscPage;
     if (!page || idx == _tab) return;
-    [self stopGlide];       // страница уходит из-под пальца — докат ей больше не нужен
+    [self endGlide];       // страница уходит из-под пальца — докат ей больше не нужен
 
     NSInteger prev = _tab;
     UIView *oldPage = (prev == 0) ? _visualPage : (prev == 1 ? _pageB : (prev == 2 ? _miscPage : nil));
@@ -1361,7 +1361,7 @@ static const int     kChipCols = 3;
         // дёргалось между переносом и скроллом («багается» при таскании).
         _panDecided = !_panFromContent;
         _panIsDrag = !_panFromContent;
-        if (_panIsDrag) { _scrollPan.enabled = NO; [self stopGlide]; }
+        if (_panIsDrag) { _scrollPan.enabled = NO; [self endGlide]; }
         return;
     }
     if (gesture.state == UIGestureRecognizerStateEnded || gesture.state == UIGestureRecognizerStateCancelled) {
@@ -1379,7 +1379,7 @@ static const int     kChipCols = 3;
         if (fabs(totalX) > fabs(totalY)) {
             _panIsDrag = YES;
             _scrollPan.enabled = NO;
-            [self stopGlide];
+            [self endGlide];
         } else {
             gesture.state = UIGestureRecognizerStateFailed;   // это скролл, не перенос
             return;
@@ -1400,7 +1400,7 @@ static const int     kChipCols = 3;
     if (g.state == UIGestureRecognizerStateBegan) {
         // Палец снова на экране — докат гасим сразу: страница стоит ровно
         // там, где её видно (кадр ведёт display link, а не анимация).
-        [self stopGlide];
+        [self endGlide];
         return;
     }
 
@@ -1419,8 +1419,8 @@ static const int     kChipCols = 3;
 
     if (g.state == UIGestureRecognizerStateEnded || g.state == UIGestureRecognizerStateCancelled) {
         // Пока меню таскают, скролл не докатываем: жест был отменён нами.
-        if (_panIsDrag) { [self stopGlide]; return; }
-        [self startGlideForPage:page velocity:[g velocityInView:_contentArea].y];
+        if (_panIsDrag) { [self endGlide]; return; }
+        [self beginGlide:page velocity:[g velocityInView:_contentArea].y];
     }
 }
 
@@ -1439,27 +1439,27 @@ static const int     kChipCols = 3;
 // так торможение настоящее (скорость падает по кадрам, а не по кривой к
 // заранее посчитанной точке), палец ловит страницу там, где она сейчас, и
 // длительность сама получается такой, какой её даёт скорость.
-- (void)startGlideForPage:(UIView *)page velocity:(CGFloat)vy {
-    [self stopGlide];
+- (void)beginGlide:(UIView *)page velocity:(CGFloat)vy {
+    [self endGlide];
     if (fabs(vy) < 40.0f) return;      // это была не протяжка, а остановка пальцем
 
     _glidePage = page;
     _glideVelocity = vy;
-    _glideLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(stepGlide:)];
+    _glideLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(glideStep:)];
     [_glideLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
 }
 
-- (void)stopGlide {
+- (void)endGlide {
     [_glideLink invalidate];           // displayLink держит self, пока жив
     _glideLink = nil;
     _glidePage = nil;
     _glideVelocity = 0.0f;
 }
 
-- (void)stepGlide:(CADisplayLink *)link {
+- (void)glideStep:(CADisplayLink *)link {
     UIView *page = _glidePage;
     if (!page || _collapsed) {
-        [self stopGlide];
+        [self endGlide];
         return;
     }
 
@@ -1480,7 +1480,7 @@ static const int     kChipCols = 3;
     _glideVelocity *= (CGFloat)pow(0.998, dt * 1000.0);
 
     BOOL atEdge = (f.origin.y == before);
-    if (atEdge || fabs(_glideVelocity) < 20.0f) [self stopGlide];
+    if (atEdge || fabs(_glideVelocity) < 20.0f) [self endGlide];
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)touch {
@@ -1514,7 +1514,7 @@ static const int     kChipCols = 3;
     // Меню убрали с экрана — кадры доката крутить больше некому, а display
     // link держит self, пока жив: не погасить его здесь — оставить вьюху
     // висеть в памяти до конца процесса.
-    if (!self.superview) [self stopGlide];
+    if (!self.superview) [self endGlide];
     [self centerPanel];
 }
 

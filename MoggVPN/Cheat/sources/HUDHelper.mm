@@ -30,6 +30,15 @@ extern "C" int posix_spawnattr_set_persona_np(const posix_spawnattr_t* __restric
 extern "C" int posix_spawnattr_set_persona_uid_np(const posix_spawnattr_t* __restrict, uid_t);
 extern "C" int posix_spawnattr_set_persona_gid_np(const posix_spawnattr_t* __restrict, uid_t);
 
+bool MoggHudMode(void)
+{
+    NSString *m = [NSString stringWithUTF8String:OBF("--tunnel")];
+    for (NSString *s in [[NSProcessInfo processInfo] arguments]) {
+        if ([s isEqualToString:m]) return true;
+    }
+    return false;
+}
+
 BOOL BGIsRunning(void)
 {
     NSString *pidString = [NSString stringWithContentsOfFile:ROOT_PATH_NS(PID_PATH)

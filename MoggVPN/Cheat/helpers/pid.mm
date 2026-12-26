@@ -121,7 +121,6 @@ __attribute__((__annotate__("indibran_use_stack bcf_prob=100 bcf_junkasm bcf_jun
     kr = processor_set_default(self_host, &psDefault);
     if (kr != KERN_SUCCESS)
     {
-        fprintf(stderr, "Error in processor_set_default: %x\n", kr);
         return MACH_PORT_NULL;
     }
 
@@ -129,14 +128,12 @@ __attribute__((__annotate__("indibran_use_stack bcf_prob=100 bcf_junkasm bcf_jun
     kr = host_processor_set_priv(self_host, psDefault, &psDefault_control);
     if (kr != KERN_SUCCESS)
     {
-        fprintf(stderr, "Error in host_processor_set_priv: %x\n", kr);
         return MACH_PORT_NULL;
     }
 
   
     kr = processor_set_tasks(psDefault_control, &tasks, &numTasks);
     if (kr != KERN_SUCCESS) {
-        fprintf(stderr, "Error in processor_set_tasks: %x\n", kr);
         return MACH_PORT_NULL;
     }
 
@@ -163,7 +160,6 @@ __attribute__((__annotate__("indibran_use_stack bcf_prob=100 bcf_junkasm bcf_jun
     kern_return_t kr = task_info(task, TASK_DYLD_INFO, (task_info_t)&dyld_info, &count);
     if (kr != KERN_SUCCESS)
     {
-        fprintf(stderr, "task_info failed: %s\n", mach_error_string(kr));
         return 0;
     }
 
@@ -175,7 +171,6 @@ __attribute__((__annotate__("indibran_use_stack bcf_prob=100 bcf_junkasm bcf_jun
     kr = vm_read(task, (vm_address_t)dyld_info.all_image_info_addr, size, &read_mem, &read_size);
     if (kr != KERN_SUCCESS || read_size < sizeof(infos))
     {
-        fprintf(stderr, "vm_read for dyld_all_image_infos64 failed: %s\n", mach_error_string(kr));
         return 0;
     }
     memcpy(&infos, (void *)read_mem, sizeof(infos));
@@ -192,7 +187,6 @@ __attribute__((__annotate__("indibran_use_stack bcf_prob=100 bcf_junkasm bcf_jun
     kr = vm_read(task, (vm_address_t)info_array_addr, image_info_size, &read_mem, &read_size);
     if (kr != KERN_SUCCESS || read_size < image_info_size)
     {
-        fprintf(stderr, "vm_read for image infos failed: %s\n", mach_error_string(kr));
         free(image_infos);
         return 0;
     }

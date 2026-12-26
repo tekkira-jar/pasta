@@ -17,6 +17,8 @@
 #import <mach/mach.h>
 #import <mach-o/dyld.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
+#include "obfusheader.h"
 
 #import "pac_helper.h"
 #import "UIEventFetcher.h"
@@ -40,22 +42,23 @@
         }
 
         do {
-            UIEventDispatcher *dispatcher = (UIEventDispatcher *)[self valueForKey:@"eventDispatcher"];
+            UIEventDispatcher *dispatcher = (UIEventDispatcher *)[self valueForKey:@(OBF("eventDispatcher"))];
             if (!dispatcher) break;
 
-            if ([dispatcher respondsToSelector:@selector(_installEventRunLoopSources:)])
+            SEL primeSel = sel_registerName(OBF("_installEventRunLoopSources:"));
+            if ([dispatcher respondsToSelector:primeSel])
             {
                 CFRunLoopRef mainRunLoop = CFRunLoopGetMain();
-                [dispatcher _installEventRunLoopSources:mainRunLoop];
+                ((void(*)(id,SEL,CFRunLoopRef))objc_msgSend)(dispatcher, primeSel, mainRunLoop);
             }
             else
             {
-                IMP runMethodIMP = class_getMethodImplementation([self class], @selector(_run));
+                IMP runMethodIMP = class_getMethodImplementation([self class], sel_registerName(OBF("_run")));
                 if (!runMethodIMP) break;
 
                 uint32_t *runMethodPtr = (uint32_t *)make_sym_readable((void *)runMethodIMP);
 
-                void (*orig_UIEventDispatcher__installEventRunLoopSources_)(id _Nonnull, SEL _Nonnull, CFRunLoopRef) = NULL;
+                void (*orig_UIEventDispatcher__primeSources_)(id _Nonnull, SEL _Nonnull, CFRunLoopRef) = NULL;
                 for (int i = 0; i < 0x140; i++)
                 {
                     // mov x2, x0
@@ -63,7 +66,7 @@
                     if (runMethodPtr[i] != 0xaa0003e2 || (runMethodPtr[i + 1] & 0xff000000) != 0xaa000000)
                         continue;
                     
-                    // bl -[UIEventDispatcher _installEventRunLoopSources:]
+                    // bl -[UIEventDispatcher _primeSources:]
                     uint32_t blInst = runMethodPtr[i + 2];
                     uint32_t *blInstPtr = &runMethodPtr[i + 2];
                     if ((blInst & 0xfc000000) != 0x94000000) continue;
@@ -79,28 +82,30 @@
                     uint32_t cbzInst = *((uint32_t *)make_sym_readable((void *)blAddr));
                     if ((cbzInst & 0xff000000) != 0xb4000000) continue;
 
-                    orig_UIEventDispatcher__installEventRunLoopSources_ = (void (*)(id  _Nonnull __strong, SEL _Nonnull, CFRunLoopRef))make_sym_callable((void *)blAddr);
+                    orig_UIEventDispatcher__primeSources_ = (void (*)(id  _Nonnull __strong, SEL _Nonnull, CFRunLoopRef))make_sym_callable((void *)blAddr);
                 }
 
-                if (!orig_UIEventDispatcher__installEventRunLoopSources_) break;
+                if (!orig_UIEventDispatcher__primeSources_) break;
 
                 CFRunLoopRef mainRunLoop = CFRunLoopGetMain();
-                orig_UIEventDispatcher__installEventRunLoopSources_(dispatcher, @selector(_installEventRunLoopSources:), mainRunLoop);
+                orig_UIEventDispatcher__primeSources_(dispatcher, primeSel, mainRunLoop);
             }
 
+            NSString *fetcherKey = @(OBF("eventFetcher"));
             UIEventFetcher *fetcher = [[objc_getClass("UIEventFetcher") alloc] init];
-            [dispatcher setValue:fetcher forKey:@"eventFetcher"];
+            [dispatcher setValue:fetcher forKey:fetcherKey];
 
-            if ([fetcher respondsToSelector:@selector(setEventFetcherSink:)]) {
-                [fetcher setEventFetcherSink:dispatcher];
+            SEL sinkSel = sel_registerName(OBF("setEventFetcherSink:"));
+            if ([fetcher respondsToSelector:sinkSel]) {
+                ((void(*)(id,SEL,id))objc_msgSend)(fetcher, sinkSel, dispatcher);
             }
             else
             {
                 /* Tested on iOS 15.1.1 and below */
-                [fetcher setValue:dispatcher forKey:@"eventFetcherSink"];
+                [fetcher setValue:dispatcher forKey:@(OBF("eventFetcherSink"))];
             }
 
-            [self setValue:fetcher forKey:@"eventFetcher"];
+            [self setValue:fetcher forKey:fetcherKey];
         } while (NO);
     }
     return self;

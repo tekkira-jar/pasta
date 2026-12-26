@@ -6,7 +6,7 @@
 // ================================================================================
 
 //
-//  TSEventFetcher.h
+//  MVEventBridge.h
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -14,10 +14,10 @@
 
 #import <UIKit/UIKit.h>
 
-@interface TSEventFetcher : NSObject
-+ (NSInteger)receiveAXEventID:(NSInteger)pointId
-           atGlobalCoordinate:(CGPoint)point
-               withTouchPhase:(UITouchPhase)phase
-                     inWindow:(UIWindow *)window
-                       onView:(UIView *)view;
+@interface MVEventBridge : NSObject
++ (NSInteger)mvSend:(NSInteger)eventId
+                   at:(CGPoint)point
+                phase:(UITouchPhase)phase
+                  win:(UIWindow *)window
+                 view:(UIView *)view;
 @end

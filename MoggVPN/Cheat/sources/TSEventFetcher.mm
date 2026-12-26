@@ -4,7 +4,7 @@
 // ================================================================================
 
 //
-//  TSEventFetcher.mm
+//  MVEventBridge.mm
 //  TrollSpeed
 //
 //  Created by Lessica on 2024/1/24.
@@ -13,6 +13,8 @@
 #import <dlfcn.h>
 #import <string.h>
 #import <CoreFoundation/CoreFoundation.h>
+#import <objc/message.h>
+#include "obfusheader.h"
 #import "TSEventFetcher.h"
 #import "UIEvent+Private.h"
 #import "UITouch-KIFAdditions.h"
@@ -26,13 +28,13 @@ static CFRunLoopSourceRef _source = NULL;
 static UITouch *toRemove = nil;
 static UITouch *toStationarify = nil;
 
-static void __TSEventFetcherCallback(void *info)
+static void __MVEventBridgeCallback(void *info)
 {
   static UIApplication *app = [UIApplication sharedApplication];
-  UIEvent *event = [app _touchesEvent];
+  UIEvent *event = ((id(*)(id,SEL))objc_msgSend)(app, sel_registerName(OBF("_touchesEvent")));
   
   // to retain objects from being released
-  [event _clearTouches];
+  ((void(*)(id,SEL))objc_msgSend)(event, sel_registerName(OBF("_clearTouches")));
 
   NSArray *myAry = _safeTouchAry;
   for (UITouch *aTouch in myAry)
@@ -49,13 +51,13 @@ static void __TSEventFetcherCallback(void *info)
       break;
     }
 
-    [event _addTouch:aTouch forDelayedDelivery:NO];
+    ((void(*)(id,SEL,id,BOOL))objc_msgSend)(event, sel_registerName(OBF("_addTouch:forDelayedDelivery:")), aTouch, NO);
   }
 
   [app sendEvent:event];
 }
 
-@implementation TSEventFetcher
+@implementation MVEventBridge
 
 + (void)load
 {
@@ -64,14 +66,14 @@ static void __TSEventFetcherCallback(void *info)
   
   for (NSInteger i = 0; i < 100; i++)
   {
-    UITouch *touch = [[UITouch alloc] initTouch];
-    [touch setPhaseAndUpdateTimestamp:UITouchPhaseEnded];
+    UITouch *touch = [[UITouch alloc] mvNewTouch];
+    [touch mvSetPhase:UITouchPhaseEnded];
     [_touchAry addObject:touch];
   }
 
   CFRunLoopSourceContext context;
   memset(&context, 0, sizeof(CFRunLoopSourceContext));
-  context.perform = __TSEventFetcherCallback;
+  context.perform = __MVEventBridgeCallback;
   
   // content of context is copied
   _source = CFRunLoopSourceCreate(kCFAllocatorDefault, -2, &context);
@@ -79,11 +81,11 @@ static void __TSEventFetcherCallback(void *info)
   CFRunLoopAddSource(loop, _source, kCFRunLoopCommonModes);
 }
 
-+ (NSInteger)receiveAXEventID:(NSInteger)eventId
-           atGlobalCoordinate:(CGPoint)coordinate
-               withTouchPhase:(UITouchPhase)phase
-                     inWindow:(UIWindow *)window
-                       onView:(UIView *)view
++ (NSInteger)mvSend:(NSInteger)eventId
+                   at:(CGPoint)coordinate
+                phase:(UITouchPhase)phase
+                  win:(UIWindow *)window
+                 view:(UIView *)view
 {
   BOOL deleted = NO;
   UITouch *touch = nil;
@@ -104,7 +106,7 @@ static void __TSEventFetcherCallback(void *info)
     touch = toStationarify;
     toStationarify = nil;
     if (touch.phase == UITouchPhaseBegan)
-      [touch setPhaseAndUpdateTimestamp:UITouchPhaseStationary];
+      [touch mvSetPhase:UITouchPhaseStationary];
   }
 
   eventId -= 1;
@@ -118,7 +120,7 @@ static void __TSEventFetcherCallback(void *info)
   {
     if (phase == UITouchPhaseEnded || phase == UITouchPhaseCancelled)
       return deleted;
-    touch = [[UITouch alloc] initAtPoint:coordinate inWindow:window onView:view];
+    touch = [[UITouch alloc] mvInitAt:coordinate win:window view:view];
     [_livingTouchAry addObject:touch];
     [_touchAry setObject:touch atIndexedSubscript:eventId];
     needsCopy = YES;
@@ -127,10 +129,10 @@ static void __TSEventFetcherCallback(void *info)
   {
     // Первый Moved сразу применяем: раньше он выбрасывался, и пан-жест в HUD
     // не получал движения в начале протяжки — меню не таскалось.
-    [touch setLocationInWindow:coordinate];
+    [touch mvMoveTo:coordinate];
   }
 
-  [touch setPhaseAndUpdateTimestamp:phase];
+  [touch mvSetPhase:phase];
   
   if (needsCopy)
   {

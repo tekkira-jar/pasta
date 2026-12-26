@@ -480,7 +480,7 @@ static NSDictionary *ESPOutlineAttrs(void) {
 //
 // Тестовая отрисовка под включённым аимботом: видно, где на самом деле лежат
 // кости и куда именно наводится прицел. Определение — ниже, рядом с работой
-// по костям; здесь объявление, потому что зовётся оно из update_data.
+// по костям; здесь объявление, потому что зовётся оно из tickA.
 #if 0 // 1.0.0 disabled: BipedMap skeleton gone (no PlayerCharacterView chain)
 static void DrawPlayerBones(mach_vm_address_t player, Vector3 feet,
                             SO2_Matrix viewMatrix, CGFloat w, CGFloat h,
@@ -496,7 +496,7 @@ static void DrawPlayerBones(mach_vm_address_t player, Vector3 feet,
 
 // GetBonePosition/BipedForPlayer определены ниже (рядом с таблицей BipedMap),
 // а зовутся раньше — из ESP-цикла (верх бокса по реальной голове) и из аима.
-// Форвардные объявления, чтобы update_data собирался.
+// Форвардные объявления, чтобы tickA собирался.
 static Vector3 GetBonePosition(mach_vm_address_t player, int boneIdx, task_t task);
 // BipedForPlayer ниже прошёл цепочку головы, пока проверял, жив ли скелет,
 // и кладёт её в кэш позиций костей через эту функцию (определение — там же,
@@ -1705,7 +1705,7 @@ static Vector3 NcPos(mach_vm_address_t e, task_t task) {
 // (owner, side, hp, position). Reading them twice doubles that slice of the
 // frame for nothing - the values cannot change mid-frame. One fill per
 // player per draw tick, shared by both loops; the epoch rolls in
-// update_data_pass next to g_entFrame.
+// tickB next to g_entFrame.
 struct NcEC { mach_vm_address_t ent; uint64_t frame; uint8_t owner; uint8_t side; int hp; Vector3 pos; };
 static NcEC g_ec[NC_MAX_ENT];
 static uint64_t g_ecFrame = 0;
@@ -2270,7 +2270,7 @@ static mach_vm_address_t NcHipsTf(mach_vm_address_t e, task_t task) {
 // Which position path won: 1 = grouped bulk reads, 0 = per-bone walk, -1 =
 // untried. Remembered for the session so the loser is never re-probed.
 static volatile int g_skelPath = -1;
-// Bone-pose refreshes left for this frame, reset once per frame in update_data.
+// Bone-pose refreshes left for this frame, reset once per frame in tickA.
 static volatile int NcSkelFrameBudget = 0;
 
 static TMatrix g_skelMats[NC_MAT_NODES];
@@ -4015,15 +4015,15 @@ struct ESPBoxData {
 };
 
 @interface RenderSurfaceView ()
-@property (nonatomic, strong) CADisplayLink     *displayLinkData;
+@property (nonatomic, strong) CADisplayLink     *tickLink;
 @property (nonatomic, strong) UILabel           *lP;
 @property (nonatomic, strong) UILabel           *lN;
 @property (nonatomic, strong) AVPlayer          *mPlayer;
 @property (nonatomic, assign) BOOL              mTried;
 @property (nonatomic, strong) CAShapeLayer      *lA;
 @property (nonatomic, strong) CAShapeLayer      *lC;
-@property (nonatomic, strong) NSMutableArray<UILabel *> *nameLabelPool;
-@property (nonatomic, strong) NSMutableArray<UILabel *> *healthLabelPool;
+@property (nonatomic, strong) NSMutableArray<UILabel *> *txtPool;
+@property (nonatomic, strong) NSMutableArray<UILabel *> *hpPool;
 @property (nonatomic, strong) NSMutableArray<UILabel *> *lbPool;
 @property (nonatomic, strong) NSMutableArray<UIImageView *> *icPool;
 // Local player's own weapon. They are skipped by the ESP loop - no box, no
@@ -4034,13 +4034,13 @@ struct ESPBoxData {
 @property (nonatomic, strong) CAShapeLayer      *lD;
 @property (nonatomic, strong) CAShapeLayer      *lB;
 @property (nonatomic, strong) CAShapeLayer      *lH;
-@property (nonatomic, strong) NSMutableArray<CAShapeLayer *> *hpBarLayerPool;
+@property (nonatomic, strong) NSMutableArray<CAShapeLayer *> *barPool;
 @property (nonatomic, strong) CAShapeLayer      *lI;
 @property (nonatomic, strong) CAShapeLayer      *lE;
 @property (nonatomic, strong) CAShapeLayer      *lF;
 @property (nonatomic, strong) CAShapeLayer      *lG;
 @property (nonatomic, strong) UILabel           *lW;
-@property (nonatomic, strong) CAShapeLayer      *fovCircleLayer;
+@property (nonatomic, strong) CAShapeLayer      *ringLayer;
 // Ring on the bone the aimbot is aiming at, and the line to it.
 @property (nonatomic, strong) CAShapeLayer      *focusRingLayer;
 @property (nonatomic, assign) uint64_t          curFocusId;
@@ -4091,7 +4091,7 @@ struct ESPBoxData {
     // Полосу показывает градиентный слой, а форма задаётся маской из
     // shapeLayer: у CAShapeLayer нет своего градиента обводки. Слой-маска в
     // иерархию не добавляется — она нужна только как форма.
-    self.hpBarLayerPool = [NSMutableArray new];
+    self.barPool = [NSMutableArray new];
 
     self.lE = [CAShapeLayer layer];
     self.lE.strokeColor = [UIColor blackColor].CGColor;
@@ -4124,12 +4124,12 @@ struct ESPBoxData {
     self.focusRingLayer.hidden      = YES;
     [self.layer addSublayer:self.focusRingLayer];
 
-    self.fovCircleLayer = [CAShapeLayer layer];
-    self.fovCircleLayer.fillColor   = [UIColor clearColor].CGColor;
-    self.fovCircleLayer.strokeColor = [UIColor whiteColor].CGColor;
-    self.fovCircleLayer.lineWidth   = 1.5;
-    self.fovCircleLayer.hidden      = YES;
-    [self.layer addSublayer:self.fovCircleLayer];
+    self.ringLayer = [CAShapeLayer layer];
+    self.ringLayer.fillColor   = [UIColor clearColor].CGColor;
+    self.ringLayer.strokeColor = [UIColor whiteColor].CGColor;
+    self.ringLayer.lineWidth   = 1.5;
+    self.ringLayer.hidden      = YES;
+    [self.layer addSublayer:self.ringLayer];
 
     UILabel *wm = [[UILabel alloc] init];
     wm.text = nil;          // текст ставит DrawLabelMark, когда сканеру есть что сказать
@@ -4151,8 +4151,8 @@ struct ESPBoxData {
     lN.hidden = YES;
     self.lN = lN;
 
-    self.nameLabelPool = [NSMutableArray new];
-    self.healthLabelPool = [NSMutableArray new];
+    self.txtPool = [NSMutableArray new];
+    self.hpPool = [NSMutableArray new];
     self.lbPool = [NSMutableArray new];
     self.icPool = [NSMutableArray new];
 
@@ -4181,19 +4181,19 @@ struct ESPBoxData {
 
     [[NSNotificationCenter defaultCenter]
         addObserver:self
-           selector:@selector(clearAllBoxes)
+           selector:@selector(resetMarks)
                name:@(OBF("sess.clear"))
              object:nil];
 
-    [self startBackgroundKeeper];
+    [self startKeepAlive];
 
-    self.displayLinkData = [CADisplayLink displayLinkWithTarget:self selector:@selector(update_data)];
+    self.tickLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(tickA)];
     // 120 по просьбе: на ProMotion-панелях это вдвое больше обновлений
     // оверлея. Само чтение памяти ушло вbulk-режим (две пачки ReadBuf на
     // иерархию вместо обхода цепочки родителей на кость), плюс бюджет в
     // два обновления поз на кадр — кадр данных укладывается в 8.3 мс.
-    self.displayLinkData.preferredFramesPerSecond = 120;
-    [self.displayLinkData addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
+    self.tickLink.preferredFramesPerSecond = 120;
+    [self.tickLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
     // Старт с дефолтом Misc>Overlay: слой сразу скрыт от захвата экрана.
     [self sx_setFlag:(BOOL)esp_screenshot_safe];
 
@@ -4222,12 +4222,12 @@ struct ESPBoxData {
 }
 
 - (void)dealloc {
-    [self.displayLinkData invalidate];
-    self.displayLinkData = nil;
+    [self.tickLink invalidate];
+    self.tickLink = nil;
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
-- (void)clearAllBoxes {
+- (void)resetMarks {
     self.lA.path        = nil;
     self.lC.path    = nil;
     self.lD.path       = nil;
@@ -4236,10 +4236,10 @@ struct ESPBoxData {
     self.lF.path         = nil;
     self.lH.path  = nil;
     self.lI.path = nil;
-    self.fovCircleLayer.hidden        = YES;
+    self.ringLayer.hidden        = YES;
     self.focusRingLayer.hidden          = YES;
-    for (UILabel *lbl in self.nameLabelPool) lbl.hidden = YES;
-    for (UILabel *lbl in self.healthLabelPool) lbl.hidden = YES;
+    for (UILabel *lbl in self.txtPool) lbl.hidden = YES;
+    for (UILabel *lbl in self.hpPool) lbl.hidden = YES;
     for (UILabel *lbl in self.lbPool) lbl.hidden = YES;
     for (UIImageView *img in self.icPool) img.hidden = YES;
 }
@@ -4675,7 +4675,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
     g_axDbgCount = g_axBoxCount;
 }
 
-- (void)update_data {
+- (void)tickA {
     static struct timespec lastRead;
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
@@ -4700,12 +4700,12 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                 g_ncProbeBusy.store(false);
             });
         }
-        [self update_data_pass];
+        [self tickB];
     }
     if (self.panelView.superview == self) [self bringSubviewToFront:self.panelView];
 }
 
-- (void)update_data_pass {
+- (void)tickB {
     // Frame timer: runs on every return path via the destructor, so the
     // watermark's draw= number is the whole pass, not the happy path.
     struct NcDrawTimer {
@@ -4729,13 +4729,13 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
     bool anyVisual = esp_box_enabled || esp_box_fill || esp_box_style != 0 || esp_line_enabled || esp_name_enabled || esp_skeleton_enabled || esp_health_enabled || esp_health_bar_enabled || esp_weapon_enabled || esp_weapon_icon_enabled;
     bool anyHack = esp_invisible || esp_addscore || esp_inf_ammo || esp_no_spread || esp_air_jump || esp_fast_knife || esp_bunny_hop || esp_wallshot || esp_fire_rate || esp_rcs_enabled || viewmodel_enabled || aimbot_enabled || aimbot_triggerbot;
     if (!anyVisual && !anyHack) {
-        [self clearAllBoxes];
+        [self resetMarks];
         g_ncDiag = nil;
         DrawLabelMark(self.lW);
         return;
     }
 
-    // AirJump finder: состояние скана нативного collisionFlags (живёт весь update_data).
+    // AirJump finder: состояние скана нативного collisionFlags (живёт весь tickA).
 #if 0 // 1.0.0 disabled: AJ scanner statics (native collisionFlags chain gone)
     static int g_ajOff = 0;            // 0 = оффсет ещё не найден, native не трогаем
     static int g_ajVotesG[16] = {0};   // сколько раз кандидат был ==4 стоя на земле
@@ -4798,7 +4798,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
         cached_so2_task = 0;
         cached_unity_base = 0;
 
-        [self clearAllBoxes];
+        [self resetMarks];
 
         self.lP.text      = @(OBF("No game"));
         self.lP.textColor = [UIColor redColor];
@@ -5305,7 +5305,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             BOOL drawSkel  = esp_skeleton_enabled;
 
             if (!drawBoxes && !drawLines && !drawSkel && !esp_name_enabled && !esp_health_enabled && !esp_health_bar_enabled && !esp_weapon_enabled && !esp_weapon_icon_enabled && !aimbot_enabled) {
-                [self clearAllBoxes];
+                [self resetMarks];
                 DrawLabelMark(self.lW);
                 return;
             }
@@ -5323,12 +5323,12 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
 
             // 1.0.0: viewmodel write disabled (no arms-controller chain)
 
-            for (UILabel *lbl in self.nameLabelPool) lbl.hidden = YES;
+            for (UILabel *lbl in self.txtPool) lbl.hidden = YES;
             NSUInteger nameLabelIdx = 0;
-            for (UILabel *lbl in self.healthLabelPool) lbl.hidden = YES;
+            for (UILabel *lbl in self.hpPool) lbl.hidden = YES;
             NSUInteger hpLabelIdx = 0;
             for (UILabel *lbl in self.lbPool) lbl.hidden = YES;
-            for (CAShapeLayer *l in self.hpBarLayerPool) l.path = nil;
+            for (CAShapeLayer *l in self.barPool) l.path = nil;
             NSUInteger hpBarLayerIdx = 0;
             NSUInteger weaponLabelIdx = 0;
             NSUInteger weaponIconIdx = 0;
@@ -5389,13 +5389,13 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             localTeam = localSide;
             // Camera: lock a native candidate by projection, combine V*P.
             if (playerCount <= 0) {
-                [self clearAllBoxes];
+                [self resetMarks];
                 DrawLabelMark(self.lW);
                 return;
             }
             NcCamTick(so2_task, w, h);
             if (!g_ncCamLocked) {
-                [self clearAllBoxes];
+                [self resetMarks];
                 DrawLabelMark(self.lW);
                 return;
             }
@@ -5644,13 +5644,13 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
 
                     if (esp_name_enabled) {
                         UILabel *nameLbl = nil;
-                        if (nameLabelIdx < self.nameLabelPool.count) {
-                            nameLbl = self.nameLabelPool[nameLabelIdx];
+                        if (nameLabelIdx < self.txtPool.count) {
+                            nameLbl = self.txtPool[nameLabelIdx];
                         } else {
                             nameLbl = [[UILabel alloc] init];
                             nameLbl.userInteractionEnabled = NO;
                             [self addSubview:nameLbl];
-                            [self.nameLabelPool addObject:nameLbl];
+                            [self.txtPool addObject:nameLbl];
                         }
                         nameLabelIdx++;
                         
@@ -5681,13 +5681,13 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
 
                     if (esp_health_enabled) {
                         UILabel *hpLbl = nil;
-                        if (hpLabelIdx < self.healthLabelPool.count) {
-                            hpLbl = self.healthLabelPool[hpLabelIdx];
+                        if (hpLabelIdx < self.hpPool.count) {
+                            hpLbl = self.hpPool[hpLabelIdx];
                         } else {
                             hpLbl = [[UILabel alloc] init];
                             hpLbl.userInteractionEnabled = NO;
                             [self addSubview:hpLbl];
-                            [self.healthLabelPool addObject:hpLbl];
+                            [self.hpPool addObject:hpLbl];
                         }
                         hpLabelIdx++;
 
@@ -5717,8 +5717,8 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                         if (HfsBarGeom(screenHead.x - bw / 2.0f, screenFoot.y, bh, hpVal,
                                        &bx1, &by1, &bx2, &by2)) {
                             CAShapeLayer *barLayer = nil;
-                            if (hpBarLayerIdx < self.hpBarLayerPool.count) {
-                                barLayer = self.hpBarLayerPool[hpBarLayerIdx];
+                            if (hpBarLayerIdx < self.barPool.count) {
+                                barLayer = self.barPool[hpBarLayerIdx];
                             } else {
                                 barLayer = [CAShapeLayer layer];
                                 barLayer.fillColor = [UIColor clearColor].CGColor;
@@ -5726,7 +5726,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
                                 [self.layer addSublayer:barLayer];
                                 // Слой пула создан после init: сразу под secure-маску.
                                 [self sx_setFlag:(BOOL)esp_screenshot_safe];
-                                [self.hpBarLayerPool addObject:barLayer];
+                                [self.barPool addObject:barLayer];
                             }
                             hpBarLayerIdx++;
                             barLayer.strokeColor = HfsBarStrokeColor().CGColor;
@@ -5940,11 +5940,11 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
             CGPoint center = CGPointMake(w / 2.0f, h / 2.0f);
             CGRect circleRect = CGRectMake(center.x - radius, center.y - radius, radius*2, radius*2);
             UIBezierPath *circlePath = [UIBezierPath bezierPathWithOvalInRect:circleRect];
-            self.fovCircleLayer.path        = circlePath.CGPath;
+            self.ringLayer.path        = circlePath.CGPath;
         }
-        self.fovCircleLayer.hidden        = NO;
+        self.ringLayer.hidden        = NO;
     } else {
-        self.fovCircleLayer.hidden        = YES;
+        self.ringLayer.hidden        = YES;
     }
     [CATransaction commit];
             [CATransaction begin];
@@ -5977,7 +5977,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
     }
 
 CLEAR_BOXES:
-    [self clearAllBoxes];
+    [self resetMarks];
     g_ncDiag = NcWalkDiag();
     DrawLabelMark(self.lW);
 
@@ -6604,7 +6604,7 @@ static BOOL IsPlayerVisible(mach_vm_address_t player, task_t task) {
 }
 #endif // 1.0.0 disabled: aim/bones end
 
-- (void)applyViewmodelSettings:(mach_vm_address_t)localPlayer task:(task_t)task {
+- (void)applyVMSettings:(mach_vm_address_t)localPlayer task:(task_t)task {
     if (!localPlayer || localPlayer < 0x1000000) return;
 
     if (viewmodel_enabled) {
@@ -6617,7 +6617,7 @@ static BOOL IsPlayerVisible(mach_vm_address_t player, task_t task) {
 }
 
 
-- (void)startBackgroundKeeper {
+- (void)startKeepAlive {
     [[AVAudioSession sharedInstance]
         setCategory:AVAudioSessionCategoryPlayback
         withOptions:AVAudioSessionCategoryOptionMixWithOthers

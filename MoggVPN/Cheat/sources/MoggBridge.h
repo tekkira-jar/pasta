@@ -5,6 +5,7 @@
 extern "C" {
 #endif
 
+bool MoggHudMode(void);
 void MoggHudRun(void);
 void MoggHudStart(void);
 void MoggHudStop(void);

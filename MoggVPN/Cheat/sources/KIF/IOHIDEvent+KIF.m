@@ -155,7 +155,7 @@ IOHIDEventRef IOHIDEventCreateDigitizerFingerEventWithQuality(
     IOHIDFloat density, IOHIDFloat irregularity, Boolean range, Boolean touch,
     IOOptionBits options);
 
-IOHIDEventRef kif_IOHIDEventWithTouches(NSArray *touches)
+IOHIDEventRef mvBuildHIDEvent(NSArray *touches)
 {
   uint64_t abTime = mach_absolute_time();
   AbsoluteTime timeStamp;

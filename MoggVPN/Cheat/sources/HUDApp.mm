@@ -18,8 +18,10 @@
 #import <mach-o/dyld.h>
 #import <sys/utsname.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 
 #import "HUDHelper.h"
+#include "obfusheader.h"
 #import "MoggBridge.h"
 #import "TSEventFetcher.h"
 #import "BackboardServices.h"
@@ -39,7 +41,7 @@ void _HUDEventCallback(void *target, void *refcon, IOHIDServiceRef service, IOHI
     // iOS 15.1+ has a new API for handling HID events.
     if (@available(iOS 15.1, *)) {}
     else {
-        [app _enqueueHIDEvent:event];
+        ((void(*)(id,SEL,IOHIDEventRef))objc_msgSend)(app, sel_registerName(OBF("_enqueueHIDEvent:")), event);
     }
 
     BOOL shouldUseAXEvent = YES;  // Always use AX events now...
@@ -91,9 +93,11 @@ void _HUDEventCallback(void *target, void *refcon, IOHIDServiceRef service, IOHI
                 else if ([rep isLift] || [rep isInRange] || [rep isInRangeLift])
                     phase = UITouchPhaseEnded;
 
-                NSInteger pointerId = [[[[rep handInfo] paths] firstObject] pathIdentity];
+                id hand = [rep valueForKey:@(OBF("handInfo"))];
+                NSArray *paths = [hand valueForKey:@(OBF("paths"))];
+                NSInteger pointerId = [[[paths firstObject] valueForKey:@(OBF("pathIdentity"))] integerValue];
                 if (pointerId > 0)
-                    [TSEventFetcher receiveAXEventID:MIN(MAX(pointerId, 1), 98) atGlobalCoordinate:[rep location] withTouchPhase:phase inWindow:keyWindow onView:keyView];
+                    [MVEventBridge mvSend:MIN(MAX(pointerId, 1), 98) at:[rep location] phase:phase win:keyWindow view:keyView];
             });
         }
     }

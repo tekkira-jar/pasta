@@ -26,5 +26,5 @@ struct ESPBox {
 @property (nonatomic, strong) RenderPanelView *panelView;
 
 - (instancetype)initWithFrame:(CGRect)frame;
-- (void)update_data;
+- (void)tickA;
 @end
