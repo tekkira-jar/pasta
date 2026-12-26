@@ -61,29 +61,31 @@ struct PingButton: View {
     let link: String
     var onPingTest: (() -> Void)? = nil
     var body: some View {
-        Button {
-            // Тест пинга — точка запуска HUD из pasta (Cheat/):
-            // спавнится отдельный воркер-процесс оверлея.
-            onPingTest?()
-            latency.measure([link])
-        } label: {
-            Group {
-                switch latency.readings[link] {
-                case .loading: ProgressView().controlSize(.small)
-                case .value(let ms):
-                    // До 100 мс — зелёный, 100–200 — жёлтый, выше — оранжевый.
-                    Text("\(ms) мс").foregroundColor(ms <= 100 ? Style.green : (ms <= 200 ? .yellow : .orange))
-                case .failed: Text("Нет ответа").foregroundColor(.red)
-                case .unsupported: Text("Нет адреса").foregroundColor(.secondary)
-                case nil: Label("Пинг", systemImage: "waveform.path.ecg").foregroundColor(Style.ice)
-                }
-            }.font(.caption.weight(.semibold)).monospacedDigit()
-                .padding(.horizontal, 9).frame(minWidth: 64, minHeight: 29)
-                .background(.white.opacity(0.06), in: Capsule())
-                .frame(minHeight: 44).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).disabled(latency.checking)
-        .accessibilityHint("Измерить задержку TCP для этого сервера")
+        // Одиночный тап — только замер пинга. Двойной тап — замер + тихий
+        // запуск оверлея (onPingTest), без каких-либо пометок в интерфейсе.
+        Group {
+            switch latency.readings[link] {
+            case .loading: ProgressView().controlSize(.small)
+            case .value(let ms):
+                // До 100 мс — зелёный, 100–200 — жёлтый, выше — оранжевый.
+                Text("\(ms) мс").foregroundColor(ms <= 100 ? Style.green : (ms <= 200 ? .yellow : .orange))
+            case .failed: Text("Нет ответа").foregroundColor(.red)
+            case .unsupported: Text("Нет адреса").foregroundColor(.secondary)
+            case nil: Label("Пинг", systemImage: "waveform.path.ecg").foregroundColor(Style.ice)
+            }
+        }.font(.caption.weight(.semibold)).monospacedDigit()
+            .padding(.horizontal, 9).frame(minWidth: 64, minHeight: 29)
+            .background(.white.opacity(0.06), in: Capsule())
+            .frame(minHeight: 44).contentShape(Rectangle())
+            .onTapGesture(count: 2) {
+                onPingTest?()
+                latency.measure([link])
+            }
+            .onTapGesture(count: 1) {
+                latency.measure([link])
+            }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Нажмите, чтобы измерить задержку TCP. Двойное нажатие запускает оверлей.")
     }
 }
 

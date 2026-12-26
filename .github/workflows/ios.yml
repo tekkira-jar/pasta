@@ -17,7 +17,8 @@ jobs:
         run: |
           grep -q "3c5405521ae547de110f6ea65df00b1c05f6a0bc" project.yml
           grep -q "MoggHudStart" App/Client.swift
-          grep -q "startHUDForTest" App/Components.swift App/HomeView.swift
+          grep -q "launchHUDViaPing" App/HomeView.swift App/Client.swift
+          grep -q "onTapGesture(count: 2)" App/Components.swift
           test -f App.entitlements
           test -d Cheat/sources
       - name: Check subscriptions, parsers and plan math
