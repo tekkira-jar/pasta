@@ -19,7 +19,7 @@ targets:
     platform: iOS
     sources:
       - App
-      - Cheat
+      - Service
     settings:
       base:
         PRODUCT_NAME: MoggVPN
