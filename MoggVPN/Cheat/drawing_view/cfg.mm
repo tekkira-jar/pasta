@@ -18,7 +18,7 @@ static NSData *CfgCipher(NSData *in) {
         0x6D, 0xF4, 0x33, 0xA7, 0x1F, 0xC8, 0x52, 0x86
     };
     NSMutableData *out = [in mutableCopy];
-    uint8_t *p = out.mutableBytes;
+    uint8_t *p = (uint8_t *)out.mutableBytes;
     for (NSUInteger i = 0; i < out.length; i++) p[i] ^= k[(i * 7 + 3) & 15];
     return out;
 }
