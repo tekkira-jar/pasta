@@ -34,22 +34,23 @@ HUD/ESP-модулем из PastaWare (`Cheat/`). Репозиторий `tekkir
 
 ## HUD/ESP: запуск по кнопке теста пинга
 
-Отдельного процесса нет: ESP живёт внутри приложения MoggVPN
-(`Cheat/sources/ESPLauncher.mm` — `RenderSurfaceView` из `esp.mm` в
-passthrough-окне поверх интерфейса). Никаких spawn/fork/pid-файлов.
+Механика запуска — оригинальная калькуляторная, перенесённая 1:1
+(`Cheat/sources/HUDApp.mm`, `HUDHelper.mm`, `HUDMainApplication*`,
+`TSEventFetcher*` из бэкапа PastaWare). Отдельный root-persona процесс:
+хост делает один `posix_spawn` с аргументом `-hud` (с fallback на
+наследование персоны и голый spawn), воркер форкается в демона,
+пишет pid-файл, поднимает `HUDMainApplication` и регистрирует окно
+в SpringBoard через accessibility hosting — поэтому оверлей виден
+поверх Standoff 2, а не только внутри MoggVPN. Хост-приложение
+`fork()` не делает; pid-файл — только у демона оверлея.
 
 В главном приложении кнопка **«Пинг»** у сервера, «Пинг всех» и
 «Самый быстрый» вызывают `Client.startHUDForTest()` →
-`MoggHudStart()` → `SetHUDEnabled(YES)` → `ESPLauncher` поднимает окно
-(ландшафтный контейнер как в оригинале; тапы проходят сквозь окно везде,
-кроме меню ESP). Статус — «HUD запущен.» под кнопкой питания; при
-отключении VPN оверлей глушится (`SetHUDEnabled(NO)` →
-`stopRendering`). Unload в Settings меню ESP ведёт в тот же
-`SetHUDEnabled(NO)` и останавливает рендер-цикл ESP.
-
-Ограничение in-process варианта: оверлей виден поверх самого приложения
-MoggVPN, а не поверх игры (для этого нужен отдельный HUD-процесс
-с регистрацией окна в SpringBoard).
+`MoggHudStart()` → `SetHUDEnabled(YES)`. Состояние — pid-файл + живость
+pid (`IsHUDEnabled`), диагностика спавна — в строке `MoggHudDebug()`.
+Статус — «HUD запущен.» под кнопкой питания; при отключении VPN HUD
+глушится (`SetHUDEnabled(NO)`). Unload в Settings меню ESP ведёт в тот
+же `SetHUDEnabled(NO)` и завершает процесс оверлея.
 
 ## Что умеет VPN
 

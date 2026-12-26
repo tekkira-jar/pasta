@@ -2,8 +2,10 @@ import UIKit
 
 @main struct Launcher {
     static func main() {
-        // Отдельного HUD-процесса нет: ESP живёт в этом же приложении
-        // и поднимается окном по кнопке теста пинга (ESPLauncher).
+        if MoggHudMode() {
+            MoggHudRun()
+            exit(0)
+        }
         _ = UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(MVAppDelegate.self))
     }
 }

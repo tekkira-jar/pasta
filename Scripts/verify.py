@@ -43,6 +43,6 @@ print("TrollStore entitlements OK")
 # Cheat/HUD из pasta должен быть слинкован в главный бинарь:
 # маркеры — строковые литералы (ready-notify и имя процесса игры).
 main_binary = (app / a["CFBundleExecutable"]).read_bytes()
-for marker in (b"ESPLauncher", b"spawnErr=0 stage=0"):
+for marker in (b"dev.metaware.external.pid", b"SBSpringBoardDidLaunchNotification", b"spawnErr=%d stage=%d"):
     assert marker in main_binary, f"HUD marker missing in app binary: {marker!r}"
 print("HUD markers present in app binary OK")
