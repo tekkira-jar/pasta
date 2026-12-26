@@ -14,6 +14,6 @@
 
 #import <UIKit/UIKit.h>
 
-@interface BGMainAppDelegate : UIResponder <UIApplicationDelegate>
+@interface MVMainAppDelegate : UIResponder <UIApplicationDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @end

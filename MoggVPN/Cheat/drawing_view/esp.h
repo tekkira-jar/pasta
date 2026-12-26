@@ -18,12 +18,12 @@ struct ESPBox {
 @interface RenderPanelView : UIView
 - (instancetype)initWithFrame:(CGRect)frame;
 - (void)handlePan:(UIPanGestureRecognizer *)gesture;
-- (void)centerMenu;
+- (void)centerPanel;
 @end
 
 @interface RenderSurfaceView : UIView
 
-@property (nonatomic, strong) RenderPanelView *menuView;
+@property (nonatomic, strong) RenderPanelView *panelView;
 
 - (instancetype)initWithFrame:(CGRect)frame;
 - (void)update_data;

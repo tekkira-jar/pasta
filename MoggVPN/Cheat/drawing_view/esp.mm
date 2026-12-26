@@ -4175,9 +4175,9 @@ struct ESPBoxData {
 
     // Размер — макетный (uikit-menu-container 480x320); tt.mm сам умножает
     // его на свой kMenuScale, поэтому здесь всегда числа из Figma.
-    self.menuView = [[RenderPanelView alloc] initWithFrame:CGRectMake(0, 0, 480, 320)];
-    self.menuView.center = CGPointMake(frame.size.width / 2, frame.size.height / 2);
-    [self addSubview:self.menuView];
+    self.panelView = [[RenderPanelView alloc] initWithFrame:CGRectMake(0, 0, 480, 320)];
+    self.panelView.center = CGPointMake(frame.size.width / 2, frame.size.height / 2);
+    [self addSubview:self.panelView];
 
     [[NSNotificationCenter defaultCenter]
         addObserver:self
@@ -4212,10 +4212,10 @@ struct ESPBoxData {
 }
 
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
-    if (self.menuView) {
-        CGPoint pointInMenu = [self convertPoint:point toView:self.menuView];
-        if ([self.menuView pointInside:pointInMenu withEvent:event]) {
-            return [self.menuView hitTest:pointInMenu withEvent:event];
+    if (self.panelView) {
+        CGPoint pointInMenu = [self convertPoint:point toView:self.panelView];
+        if ([self.panelView pointInside:pointInMenu withEvent:event]) {
+            return [self.panelView hitTest:pointInMenu withEvent:event];
         }
     }
     return nil;
@@ -4702,7 +4702,7 @@ static void NcAxiomBuildBoxes(const mach_vm_address_t *players, int playerCount,
         }
         [self update_data_pass];
     }
-    if (self.menuView.superview == self) [self bringSubviewToFront:self.menuView];
+    if (self.panelView.superview == self) [self bringSubviewToFront:self.panelView];
 }
 
 - (void)update_data_pass {
@@ -6662,7 +6662,7 @@ bool PWPointIsInMenu(CGPoint point) {
         esp = PWFindESPView(w);
         if (esp) break;
     }
-    RenderPanelView *menu = esp.menuView;
+    RenderPanelView *menu = esp.panelView;
     if (!menu || menu.hidden) return false;
     CGPoint p = [menu convertPoint:point fromView:nil];
     return [menu pointInside:p withEvent:nil];

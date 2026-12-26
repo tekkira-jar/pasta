@@ -17,7 +17,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface BGOverlayWindow : UIWindow
+@interface MVWindow : UIWindow
 @end
 
 NS_ASSUME_NONNULL_END

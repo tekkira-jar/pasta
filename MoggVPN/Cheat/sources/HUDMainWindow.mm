@@ -13,7 +13,7 @@
 
 #import "HUDMainWindow.h"
 
-@implementation BGOverlayWindow
+@implementation MVWindow
 
 + (BOOL)_isSystemWindow { return YES; }
 - (BOOL)_isWindowServerHostingManaged { return NO; }

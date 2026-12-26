@@ -724,7 +724,7 @@ static const int     kChipCols = 3;
     UIView             *_divider;
     UIView             *_contentArea;
     UIView             *_visualPage;
-    UIView             *_aimPage;
+    UIView             *_pageB;
     UIView             *_miscPage;
     RibbonPointGrid         *_boneGrid;
     RibbonRadioGrid         *_snapGrid;
@@ -736,7 +736,7 @@ static const int     kChipCols = 3;
     BOOL                _panDecided;       // режим жеста уже выбран (drag|scroll)
     BOOL                _panIsDrag;        // жест-locked как перенос меню
     CGPoint             _panLastPoint;     // последняя точка для инкремента drag'a
-    UIPanGestureRecognizer *_menuPan;
+    UIPanGestureRecognizer *_panelPan;
     UIPanGestureRecognizer *_scrollPan;    // прокрутка колонки контента
     CGPoint             _initialTouchPoint;
     CADisplayLink      *_glideLink;        // кадры доката списка
@@ -782,7 +782,7 @@ static const int     kChipCols = 3;
                                                                              action:@selector(handlePan:)];
         pan.cancelsTouchesInView = NO;
         pan.delegate = self;
-        _menuPan = pan;
+        _panelPan = pan;
         [self addGestureRecognizer:pan];
 
         [self sx_clearFlag];
@@ -877,13 +877,13 @@ static const int     kChipCols = 3;
     [self addSubview:_contentArea];
 
     _visualPage = [self buildVisualPage];
-    _aimPage = [self buildFocusPage];
+    _pageB = [self buildFocusPage];
     _miscPage = [self buildMiscPage];
     _visualPage.hidden = NO;
-    _aimPage.hidden = YES;
+    _pageB.hidden = YES;
     _miscPage.hidden = YES;
     [_contentArea addSubview:_visualPage];
-    [_contentArea addSubview:_aimPage];
+    [_contentArea addSubview:_pageB];
     [_contentArea addSubview:_miscPage];
 
     VerticalPanGesture *scroll = [[VerticalPanGesture alloc]
@@ -1203,19 +1203,19 @@ static const int     kChipCols = 3;
 - (void)selectTab:(NSInteger)idx {
     UIView *page = nil;
     if (idx == 0)      page = _visualPage;
-    else if (idx == 1) page = _aimPage;
+    else if (idx == 1) page = _pageB;
     else if (idx == 2) page = _miscPage;
     if (!page || idx == _tab) return;
     [self stopGlide];       // страница уходит из-под пальца — докат ей больше не нужен
 
     NSInteger prev = _tab;
-    UIView *oldPage = (prev == 0) ? _visualPage : (prev == 1 ? _aimPage : (prev == 2 ? _miscPage : nil));
+    UIView *oldPage = (prev == 0) ? _visualPage : (prev == 1 ? _pageB : (prev == 2 ? _miscPage : nil));
     _tab = idx;
     for (RibbonNavItem *item in _navItems) [item setActive:(item.index == idx)];
 
     // Обе страницы — в спокойное состояние: без сдвига и без альфы, у
     // входящей прокрутка в начало. Дальше переход строится от этого.
-    for (UIView *p in @[ _visualPage, _aimPage, _miscPage ]) {
+    for (UIView *p in @[ _visualPage, _pageB, _miscPage ]) {
         p.alpha = 1.0f;
         CGRect f = p.frame;
         f.origin.x = 0.0f;
@@ -1223,7 +1223,7 @@ static const int     kChipCols = 3;
         p.frame = f;
     }
     _visualPage.hidden = (_visualPage != page);
-    _aimPage.hidden    = (_aimPage != page);
+    _pageB.hidden    = (_pageB != page);
     _miscPage.hidden   = (_miscPage != page);
 
     if (!oldPage) {                     // первый показ — только проявление
@@ -1267,7 +1267,7 @@ static const int     kChipCols = 3;
 
 - (UIView *)currentPage {
     if (_tab == 0) return _visualPage;
-    if (_tab == 1) return _aimPage;
+    if (_tab == 1) return _pageB;
     if (_tab == 2) return _miscPage;
     return nil;
 }
@@ -1493,7 +1493,7 @@ static const int     kChipCols = 3;
     // список: пока строку не отсекали здесь, протяжка по дорожке уезжала
     // ещё и в прокрутку, и страница ползла вверх вместе со второй строкой.
     // Отсекать надо у обоих — у переноса меню и у скролла колонки.
-    if (g == _menuPan || g == _scrollPan) {
+    if (g == _panelPan || g == _scrollPan) {
         UIView *v = touch.view;
         while (v && v != self) {
             if ([v isKindOfClass:[RibbonSliderRow class]]) return NO;
@@ -1515,10 +1515,10 @@ static const int     kChipCols = 3;
     // link держит self, пока жив: не погасить его здесь — оставить вьюху
     // висеть в памяти до конца процесса.
     if (!self.superview) [self stopGlide];
-    [self centerMenu];
+    [self centerPanel];
 }
 
-- (void)centerMenu {
+- (void)centerPanel {
     if (self.superview) {
         self.center = CGPointMake(self.superview.bounds.size.width / 2,
                                   self.superview.bounds.size.height / 2);

@@ -15,5 +15,5 @@
 
 #import <UIKit/UIKit.h>
 
-@interface BGMainApplication : UIApplication
+@interface MVMainApplication : UIApplication
 @end

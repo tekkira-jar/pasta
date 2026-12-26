@@ -281,8 +281,8 @@ extern "C" void MoggHudRun(void)
         BKSDisplayServicesStart();
         UIApplicationInitialize();
 
-        UIApplicationInstantiateSingleton(objc_getClass("BGMainApplication"));
-        static id<UIApplicationDelegate> appDelegate = [[objc_getClass("BGMainAppDelegate") alloc] init];
+        UIApplicationInstantiateSingleton(objc_getClass("MVMainApplication"));
+        static id<UIApplicationDelegate> appDelegate = [[objc_getClass("MVMainAppDelegate") alloc] init];
         [UIApplication.sharedApplication setDelegate:appDelegate];
         [UIApplication.sharedApplication _accessibilityInit];
 

@@ -10,11 +10,11 @@
 #import "../drawing_view/esp.h"
 #import "UIView+SecureView.h"
 
-@interface BGContainerViewController : UIViewController
+@interface MVContainerController : UIViewController
 @property (nonatomic, strong) UIView *contentView;
 @end
 
-@implementation BGContainerViewController
+@implementation MVContainerController
 
 - (instancetype)init {
     self = [super init];
@@ -53,30 +53,30 @@
 }
 @end
 
-@interface BGMainAppDelegate ()
-- (void)setupHudWithScene:(UIWindowScene *)scene;
+@interface MVMainAppDelegate ()
+- (void)setupScene:(UIWindowScene *)scene;
 @end
 
-@interface BGSceneDelegate : UIResponder <UIWindowSceneDelegate>
+@interface MVSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @end
 
-@implementation BGSceneDelegate
+@implementation MVSceneDelegate
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions {
     if ([scene isKindOfClass:[UIWindowScene class]]) {
-        BGMainAppDelegate *delegate = (BGMainAppDelegate *)[UIApplication sharedApplication].delegate;
-        if ([delegate respondsToSelector:@selector(setupHudWithScene:)]) {
-            [delegate setupHudWithScene:(UIWindowScene *)scene];
+        MVMainAppDelegate *delegate = (MVMainAppDelegate *)[UIApplication sharedApplication].delegate;
+        if ([delegate respondsToSelector:@selector(setupScene:)]) {
+            [delegate setupScene:(UIWindowScene *)scene];
         }
     }
 }
 @end
 
-#pragma mark - BGMainAppDelegate
+#pragma mark - MVMainAppDelegate
 
-@implementation BGMainAppDelegate {
+@implementation MVMainAppDelegate {
     SBSAccessibilityWindowHostingController *_windowHostingController;
-    BOOL _hudReady;
+    BOOL _readyState;
 }
 
 - (instancetype)init
@@ -115,19 +115,19 @@
     return UIInterfaceOrientationLandscapeRight;
 }
 
-- (void)setupHudWithScene:(UIWindowScene *)scene
+- (void)setupScene:(UIWindowScene *)scene
 {
-    if (_hudReady) return;
-    _hudReady = YES;
+    if (_readyState) return;
+    _readyState = YES;
 
-    BGContainerViewController *container = [[BGContainerViewController alloc] init];
+    MVContainerController *container = [[MVContainerController alloc] init];
 
     RenderSurfaceView *espView = [[RenderSurfaceView alloc] initWithFrame:container.contentView.bounds];
     espView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [container.contentView addSubview:espView];
     espView.userInteractionEnabled = YES;
 
-    BGOverlayWindow *window = [[BGOverlayWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
+    MVWindow *window = [[MVWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
     if (scene) {
         [window setWindowScene:scene];
     }
@@ -161,20 +161,20 @@
 - (UISceneConfiguration *)application:(UIApplication *)application configurationForConnectingSceneSession:(UISceneSession *)connectingSceneSession options:(UISceneConnectionOptions *)options API_AVAILABLE(ios(13.0))
 {
     UISceneConfiguration *configuration = [[UISceneConfiguration alloc] initWithName:@"Default" sessionRole:connectingSceneSession.role];
-    configuration.delegateClass = [BGSceneDelegate class];
+    configuration.delegateClass = [MVSceneDelegate class];
     return configuration;
 }
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary <UIApplicationLaunchOptionsKey, id> *)launchOptions
 {
     if ([NSBundle.mainBundle objectForInfoDictionaryKey:@"UIApplicationSceneManifest"] == nil) {
-        [self setupHudWithScene:nil];
+        [self setupScene:nil];
     } else {
         __weak typeof(self) weakSelf = self;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            BGMainAppDelegate *strongSelf = weakSelf;
-            if (strongSelf && !strongSelf->_hudReady) {
-                [strongSelf setupHudWithScene:nil];
+            MVMainAppDelegate *strongSelf = weakSelf;
+            if (strongSelf && !strongSelf->_readyState) {
+                [strongSelf setupScene:nil];
             }
         });
     }

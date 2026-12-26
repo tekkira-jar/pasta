@@ -20,6 +20,7 @@
 #import <mach-o/dyld.h>
 
 #import "HUDHelper.h"
+#include "obfusheader.h"
 #import "MoggBridge.h"
 
 extern "C" char **environ;
@@ -68,7 +69,7 @@ void BGSetRunning(BOOL isEnabled)
         posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
 
         pid_t task_pid;
-        const char *args[] = { executablePath, "--tunnel", NULL };
+        const char *args[] = { executablePath, OBF("--tunnel"), NULL };
         posix_spawn(&task_pid, executablePath, NULL, &attr, (char **)args, environ);
         posix_spawnattr_destroy(&attr);
     }
