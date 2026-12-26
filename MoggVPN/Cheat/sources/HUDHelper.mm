@@ -8,7 +8,6 @@
 #import <string.h>
 #import <unistd.h>
 #import <libproc.h>
-#import <sys/proc_info.h>
 #import <mach-o/dyld.h>
 #import <notify.h>
 
