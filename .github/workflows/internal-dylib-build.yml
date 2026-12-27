@@ -25,7 +25,7 @@ jobs:
       - name: Build libgraphicshelpers.dylib
         run: |
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          xcrun --sdk iphoneos -f clang++ \
+          clang++ \
             -arch arm64 -isysroot "$SDK" -miphoneos-version-min=15.0 \
             -fobjc-arc -O2 -Wno-everything \
             -Iheaders -Ihelpers -Iunity_api -Idrawing_view -Isources \
