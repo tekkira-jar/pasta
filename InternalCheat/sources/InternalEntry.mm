@@ -60,7 +60,7 @@
 
 static UIWindow *gPWWindow = nil;
 static PWContainerController *gPWRoot = nil;
-static RenderSurfaceView *gPWESP = nil;
+static ESP_View *gPWESP = nil;
 
 BOOL IsHUDEnabled(void)
 {
@@ -102,7 +102,7 @@ __attribute__((constructor)) static void PWInternalInit(void)
         PWContainerController *root = [[PWContainerController alloc] init];
         gPWRoot = root;
 
-        RenderSurfaceView *esp = [[RenderSurfaceView alloc] initWithFrame:root.contentView.bounds];
+        ESP_View *esp = [[ESP_View alloc] initWithFrame:root.contentView.bounds];
         esp.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         esp.userInteractionEnabled = YES;
         [root.contentView addSubview:esp];
