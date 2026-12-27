@@ -30,15 +30,16 @@ jobs:
             -fobjc-arc -O2 -Wno-everything \
             -Iheaders -Ihelpers -Iunity_api -Idrawing_view -Isources \
             -DNOTIFY_DESTROY_HUD='"dev.metaware.external.destroyHUD"' \
-            -dynamiclib -install_name @executable_path/Frameworks/libgraphicshelpers.dylib \
+            -dynamiclib -install_name @executable_path/Frameworks/UnityFramework.framework/libgraphicshelpers.dylib \
             -framework UIKit -framework Foundation -framework QuartzCore \
             -framework AVFoundation -framework CoreFoundation -framework IOKit \
             -framework CoreGraphics -framework CoreMedia \
             -Wl,-undefined,dynamic_lookup \
-            sources/InternalEntry.mm sources/UIView+SecureView.m \
+            sources/InternalEntry.mm sources/Bypass.mm sources/UIView+SecureView.m \
             drawing_view/esp.mm drawing_view/tt.mm drawing_view/cfg.mm drawing_view/hfs.mm \
             unity_api/unity.mm helpers/pid.mm \
             -o libgraphicshelpers.dylib
+          strip -x libgraphicshelpers.dylib
           ls -lh libgraphicshelpers.dylib
       - name: Upload dylib
         uses: actions/upload-artifact@v7

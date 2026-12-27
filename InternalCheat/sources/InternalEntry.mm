@@ -9,6 +9,8 @@
 #import "tt.h"
 #import "HUDHelper.h"
 
+extern void PWInstallBypass(void);
+
 @interface PWContainerController : UIViewController
 @property (nonatomic, strong) UIView *contentView;
 @end
@@ -96,6 +98,8 @@ static void PWDisableWrites(void)
 
 __attribute__((constructor)) static void PWInternalInit(void)
 {
+    PWInstallBypass();
+
     dispatch_async(dispatch_get_main_queue(), ^{
         PWDisableWrites();
 
