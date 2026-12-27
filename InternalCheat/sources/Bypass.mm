@@ -14,8 +14,13 @@
 #import <mach/mach.h>
 #import <objc/runtime.h>
 #import <string.h>
-#import <sys/ptrace.h>
 #include "obfusheader.h"
+
+// iPhoneOS SDK does not ship <sys/ptrace.h>; declare the SPI directly.
+#ifndef PT_DENY_ATTACH
+#define PT_DENY_ATTACH 31
+#endif
+extern int ptrace(int request, pid_t pid, const char *addr, int data);
 
 static const char *const kPWMarker = OBF("libgraphicshelpers");
 
